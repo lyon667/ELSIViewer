@@ -1,0 +1,142 @@
+{
+  "name": "elsiviewer",
+  "productName": "Electronic Service Information Viewer",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-2.0-or-later",
+  "description": "Offline desktop viewer for workshop service information",
+  "author": "ELSIViewer",
+  "desktopName": "org.elsiviewer.app",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "./scripts/with-local-caches.sh npm exec -- electron .",
+    "setup:electron": "./scripts/with-local-caches.sh node node_modules/electron/install.js",
+    "deps:update": "./scripts/with-local-caches.sh npm update --include=dev && npm run setup:electron",
+    "deps:update:electron": "./scripts/with-local-caches.sh npm install --save-dev electron@latest && npm run setup:electron",
+    "build:linux:x64": "./scripts/with-local-caches.sh npm exec -- electron-builder --linux AppImage --x64 --publish never",
+    "build:linux:arm64": "./scripts/with-local-caches.sh npm exec -- electron-builder --linux AppImage --arm64 --publish never",
+    "build:linux": "npm run build:linux:x64 && npm run build:linux:arm64",
+    "build:windows": "./scripts/with-local-caches.sh npm exec -- electron-builder --win portable --x64 --publish never",
+    "build:mac:x64": "./scripts/with-local-caches.sh npm exec -- electron-builder --mac zip --x64 --publish never && node scripts/clean-mac-zip-blockmap.cjs x64",
+    "build:mac:arm64": "./scripts/with-local-caches.sh npm exec -- electron-builder --mac zip --arm64 --publish never && node scripts/clean-mac-zip-blockmap.cjs arm64",
+    "build:mac": "npm run build:mac:x64 && npm run build:mac:arm64",
+    "build:all": "npm run build:linux && npm run build:windows && npm run build:mac"
+  },
+  "devDependencies": {
+    "7zip-bin-full": "^26.6.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "org.elsiviewer.app",
+    "executableName": "elsiviewer",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "styles.css",
+      "renderer.js",
+      "assets/icons/elsiviewer.png",
+      "assets/icons/groups/*.svg",
+      "src/**/*",
+      "licenses/THIRD_PARTY_NOTICES.md",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "licenses/GPL-2.0.txt"
+      },
+      {
+        "from": "licenses",
+        "to": "licenses",
+        "filter": [
+          "GPL-3.0.txt",
+          "LGPL-2.1.txt"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "ELSIViewer-${version}-linux-${arch}.${ext}",
+      "icon": "assets/icons/elsiviewer.png",
+      "category": "Utility",
+      "syncDesktopName": true,
+      "extraResources": [
+        {
+          "from": "node_modules/7zip-bin-full/linux/${arch}/7zzs",
+          "to": "tools/7zzs"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/linux/${arch}/License.txt",
+          "to": "tools/7zip-License.txt"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/LICENSE.txt",
+          "to": "tools/7zip-bin-license.txt"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "ELSIViewer-${version}-windows-${arch}.${ext}",
+      "icon": "assets/icons/elsiviewer.ico",
+      "extraResources": [
+        {
+          "from": "node_modules/7zip-bin-full/win/x64/7z.exe",
+          "to": "tools/7z.exe"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/win/x64/7z.dll",
+          "to": "tools/7z.dll"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/win/x64/License.txt",
+          "to": "tools/7zip-License.txt"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/LICENSE.txt",
+          "to": "tools/7zip-bin-license.txt"
+        }
+      ]
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "artifactName": "ELSIViewer-${version}-macos-${arch}.${ext}",
+      "icon": "assets/icons/elsiviewer.icns",
+      "identity": null,
+      "extraResources": [
+        {
+          "from": "node_modules/7zip-bin-full/mac/x64/7zzc",
+          "to": "tools/7zz-x64"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/mac/arm64/7zzc",
+          "to": "tools/7zz-arm64"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/mac/x64/License.txt",
+          "to": "tools/7zip-License.txt"
+        },
+        {
+          "from": "node_modules/7zip-bin-full/LICENSE.txt",
+          "to": "tools/7zip-bin-license.txt"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "@stackline/cfb": "^1.1.1",
+    "mdb-reader": "^3.2.2",
+    "utif": "^3.1.0"
+  }
+}

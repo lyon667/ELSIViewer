@@ -1,0 +1,144 @@
+name: Build release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: Prepare draft release
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release version
+        id: version
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $version."
+            exit 1
+          fi
+          printf 'value=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Create or reuse draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" != true ]]; then
+              echo "Release $GITHUB_REF_NAME is already published."
+              exit 1
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+              --title "ELSIViewer $GITHUB_REF_NAME" --generate-notes
+          fi
+
+  build:
+    name: Build ${{ matrix.suffix }}
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            script: build:linux:x64
+            suffix: linux-x86_64.AppImage
+          - runner: ubuntu-24.04-arm
+            script: build:linux:arm64
+            suffix: linux-arm64.AppImage
+          - runner: windows-2025
+            script: build:windows
+            suffix: windows-x64.exe
+          - runner: macos-15-intel
+            script: build:mac:x64
+            suffix: macos-x64.zip
+          - runner: macos-15
+            script: build:mac:arm64
+            suffix: macos-arm64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: ./scripts/with-local-caches.sh npm ci
+      - name: Package application
+        env:
+          BUILD_SCRIPT: ${{ matrix.script }}
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export npm_config_script_shell="$(cygpath -w "$(command -v bash.exe)")"
+          fi
+          npm run "$BUILD_SCRIPT"
+      - name: Attach binary to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          asset="dist/ELSIViewer-$VERSION-$SUFFIX"
+          if [[ ! -s "$asset" ]]; then
+            echo "Build did not create $asset."
+            exit 1
+          fi
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq '.isDraft')
+          if [[ "$draft" != true ]]; then
+            echo "Release $GITHUB_REF_NAME is already published."
+            exit 1
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
+
+  checksums:
+    name: Verify release assets and attach checksums
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Generate SHA256SUMS from uploaded assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          release_id=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --json databaseId,isDraft --jq 'select(.isDraft).databaseId')
+          if [[ -z "$release_id" ]]; then
+            echo "Release $GITHUB_REF_NAME is already published."
+            exit 1
+          fi
+          assets=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" \
+            --jq '.[] | select(.state == "uploaded") | [.name, .digest] | @tsv')
+          for suffix in linux-arm64.AppImage linux-x86_64.AppImage macos-arm64.zip macos-x64.zip windows-x64.exe; do
+            file="ELSIViewer-$VERSION-$suffix"
+            digest=$(awk -F '\t' -v file="$file" '$1 == file { print $2 }' <<< "$assets")
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Missing or invalid checksum for $file." >&2
+              exit 1
+            fi
+            printf '%s  %s\n' "${digest#sha256:}" "$file"
+          done > SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" SHA256SUMS --repo "$GITHUB_REPOSITORY" --clobber

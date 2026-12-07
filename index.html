@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src elsiviewer-data:"
+    />
+    <title data-i18n="Electronic Service Information Viewer">Electronic Service Information Viewer</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./src/ui/i18n.js" defer></script>
+    <script src="./src/ui/locales/en.js" defer></script>
+    <script src="./src/ui/locales/de.js" defer></script>
+    <script src="./src/ui/locales/cs.js" defer></script>
+    <script src="./src/ui/locales/bg-BG.js" defer></script>
+    <script src="./src/ui/locales/da-DK.js" defer></script>
+    <script src="./src/ui/locales/el-GR.js" defer></script>
+    <script src="./src/ui/locales/en-US.js" defer></script>
+    <script src="./src/ui/locales/es-ES.js" defer></script>
+    <script src="./src/ui/locales/et-EE.js" defer></script>
+    <script src="./src/ui/locales/fi-FI.js" defer></script>
+    <script src="./src/ui/locales/fr-FR.js" defer></script>
+    <script src="./src/ui/locales/fr-CA.js" defer></script>
+    <script src="./src/ui/locales/hr-HR.js" defer></script>
+    <script src="./src/ui/locales/hu-HU.js" defer></script>
+    <script src="./src/ui/locales/it-IT.js" defer></script>
+    <script src="./src/ui/locales/ja-JP.js" defer></script>
+    <script src="./src/ui/locales/ko-KR.js" defer></script>
+    <script src="./src/ui/locales/lt-LT.js" defer></script>
+    <script src="./src/ui/locales/lv-LV.js" defer></script>
+    <script src="./src/ui/locales/mk-MK.js" defer></script>
+    <script src="./src/ui/locales/nb-NO.js" defer></script>
+    <script src="./src/ui/locales/nl-NL.js" defer></script>
+    <script src="./src/ui/locales/pl-PL.js" defer></script>
+    <script src="./src/ui/locales/pt-BR.js" defer></script>
+    <script src="./src/ui/locales/pt-PT.js" defer></script>
+    <script src="./src/ui/locales/ro-RO.js" defer></script>
+    <script src="./src/ui/locales/ru-RU.js" defer></script>
+    <script src="./src/ui/locales/sk-SK.js" defer></script>
+    <script src="./src/ui/locales/sl-SI.js" defer></script>
+    <script src="./src/ui/locales/sr-Latn.js" defer></script>
+    <script src="./src/ui/locales/sv-SE.js" defer></script>
+    <script src="./src/ui/locales/tr-TR.js" defer></script>
+    <script src="./src/ui/locales/uk-UA.js" defer></script>
+    <script src="./src/ui/locales/zh-CN.js" defer></script>
+    <script src="./renderer.js" defer></script>
+  </head>
+  <body>
+    <nav class="app-toolbar" data-density="full" aria-label="Viewer toolbar" data-i18n-aria-label="Viewer toolbar">
+      <div class="toolbar-navigation" aria-label="Document navigation" data-i18n-aria-label="Document navigation">
+        <button id="navigate-back" class="toolbar-icon-button" type="button" title="Back" aria-label="Back" data-i18n-title="Back" data-i18n-aria-label="Back" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6" />
+          </svg>
+        </button>
+        <button id="navigate-forward" class="toolbar-icon-button" type="button" title="Forward" aria-label="Forward" data-i18n-title="Forward" data-i18n-aria-label="Forward" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m15 7 5 5-5 5m5-5H10a6 6 0 0 0-6 6" />
+          </svg>
+        </button>
+        <button id="print-document" class="toolbar-icon-button" type="button" title="Print" aria-label="Print" data-i18n-title="Print" data-i18n-aria-label="Print" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" />
+            <path d="M7 14h10v7H7zM17 11h1" />
+          </svg>
+        </button>
+      </div>
+
+      <span class="toolbar-separator" aria-hidden="true"></span>
+
+      <div class="toolbar-zoom-controls" role="group" aria-label="Page zoom" data-i18n-aria-label="Page zoom">
+        <button id="zoom-out" class="toolbar-icon-button" type="button" title="Zoom out" aria-label="Zoom out" data-i18n-title="Zoom out" data-i18n-aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="6" />
+            <path d="m14.5 14.5 5 5M7.5 10h5" />
+          </svg>
+        </button>
+        <button id="zoom-in" class="toolbar-icon-button" type="button" title="Zoom in" aria-label="Zoom in" data-i18n-title="Zoom in" data-i18n-aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10" cy="10" r="6" />
+            <path d="m14.5 14.5 5 5M7.5 10h5M10 7.5v5" />
+          </svg>
+        </button>
+      </div>
+
+      <span class="toolbar-separator" aria-hidden="true"></span>
+
+      <button id="open-vehicle-selection" class="toolbar-button" type="button"
+        aria-haspopup="dialog" aria-controls="vehicle-dialog" title="Select vehicle" data-i18n-title="Select vehicle">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m5 11 1.4-4.1A2 2 0 0 1 8.3 5.5h7.4a2 2 0 0 1 1.9 1.4L19 11" />
+          <path d="M4 11h16a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 20 19h-1v-2H5v2H4a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 4 11Z" />
+          <path d="M5 14h2m10 0h2" />
+          <circle cx="6.5" cy="14" r=".5" />
+          <circle cx="17.5" cy="14" r=".5" />
+        </svg>
+        <span data-i18n="Vehicle">Vehicle</span>
+      </button>
+
+      <span class="toolbar-separator" aria-hidden="true"></span>
+
+      <div class="toolbar-data-groups" role="group" aria-label="Data groups" data-i18n-aria-label="Data groups">
+        <button class="toolbar-button toolbar-data-group is-active" type="button"
+          data-data-group="repair" aria-pressed="true" aria-label="Repair manuals" title="Repair manuals (RL)" data-i18n-aria-label="Repair manuals" data-i18n-title="Repair manuals (RL)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Repair manuals">Repair manuals</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="igg" aria-pressed="false" aria-label="Information booklets" title="Information booklets (IGG)" data-i18n-aria-label="Information booklets" data-i18n-title="Information booklets (IGG)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Information booklets">Information booklets</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="ki2" aria-pressed="false" aria-label="Body repair manuals" title="Body repair manuals (KI2)" data-i18n-aria-label="Body repair manuals" data-i18n-title="Body repair manuals (KI2)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Body repair manuals">Body repair manuals</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="slp" aria-pressed="false" aria-label="Current flow diagrams" title="Current flow diagrams (SLP)" data-i18n-aria-label="Current flow diagrams" data-i18n-title="Current flow diagrams (SLP)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Current flow diagrams">Current flow diagrams</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="hs2" aria-pressed="false" aria-label="Technical information" title="Technical information (HS2)" data-i18n-aria-label="Technical information" data-i18n-title="Technical information (HS2)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Technical information">Technical information</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="wt" aria-pressed="false" aria-label="Maintenance" title="Maintenance (WT)" data-i18n-aria-label="Maintenance" data-i18n-title="Maintenance (WT)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Maintenance">Maintenance</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="au" aria-pressed="false" aria-label="Exhaust emissions test" title="Exhaust emissions test (AU)" data-i18n-aria-label="Exhaust emissions test" data-i18n-title="Exhaust emissions test (AU)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Exhaust emissions test">Exhaust emissions test</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="apos" aria-pressed="false" aria-label="Repair operations" title="Repair operations and illustrations (APOS)" data-i18n-aria-label="Repair operations" data-i18n-title="Repair operations and illustrations (APOS)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Repair operations">Repair operations</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="snk" aria-pressed="false" aria-label="Damage and repair catalogue" title="Damage and repair catalogue (SNK)" data-i18n-aria-label="Damage and repair catalogue" data-i18n-title="Damage and repair catalogue (SNK)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Damage and repair catalogue">Damage and repair catalogue</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="saz" aria-pressed="false" aria-label="Service packages" title="Service packages (SAZ)" data-i18n-aria-label="Service packages" data-i18n-title="Service packages (SAZ)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Service packages">Service packages</span>
+        </button>
+        <button class="toolbar-button toolbar-data-group" type="button"
+          data-data-group="llf" aria-pressed="false" aria-label="Paint and lacquer guide" title="Paint and lacquer guide (LLF)" data-i18n-aria-label="Paint and lacquer guide" data-i18n-title="Paint and lacquer guide (LLF)">
+          <span class="toolbar-group-icon" aria-hidden="true"></span>
+          <span data-i18n="Paint and lacquer guide">Paint and lacquer guide</span>
+        </button>
+      </div>
+
+      <select id="toolbar-group-select" class="toolbar-group-select"
+        aria-label="Data groups" data-i18n-aria-label="Data groups">
+        <option value="repair" data-i18n="Repair manuals">Repair manuals</option>
+        <option value="igg" data-i18n="Information booklets">Information booklets</option>
+        <option value="ki2" data-i18n="Body repair manuals">Body repair manuals</option>
+        <option value="slp" data-i18n="Current flow diagrams">Current flow diagrams</option>
+        <option value="hs2" data-i18n="Technical information">Technical information</option>
+        <option value="wt" data-i18n="Maintenance">Maintenance</option>
+        <option value="au" data-i18n="Exhaust emissions test">Exhaust emissions test</option>
+        <option value="apos" data-i18n="Repair operations">Repair operations</option>
+        <option value="snk" data-i18n="Damage and repair catalogue">Damage and repair catalogue</option>
+        <option value="saz" data-i18n="Service packages">Service packages</option>
+        <option value="llf" data-i18n="Paint and lacquer guide">Paint and lacquer guide</option>
+      </select>
+
+      <div class="toolbar-settings">
+        <span class="toolbar-separator" aria-hidden="true"></span>
+        <button id="open-settings" class="toolbar-button settings-toolbar-button" type="button"
+          aria-haspopup="dialog" aria-controls="settings-dialog" title="Settings" data-i18n-title="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="3" />
+            <path d="m19.4 15 .1.1a1.8 1.8 0 0 1-2.5 2.5l-.1-.1a1.8 1.8 0 0 0-3 .9v.2a1.8 1.8 0 0 1-3.6 0v-.2a1.8 1.8 0 0 0-3-.9l-.1.1a1.8 1.8 0 0 1-2.5-2.5l.1-.1a1.8 1.8 0 0 0-.9-3h-.2a1.8 1.8 0 0 1 0-3.6h.2a1.8 1.8 0 0 0 .9-3l-.1-.1a1.8 1.8 0 0 1 2.5-2.5l.1.1a1.8 1.8 0 0 0 3-.9v-.2a1.8 1.8 0 0 1 3.6 0v.2a1.8 1.8 0 0 0 3 .9l.1-.1a1.8 1.8 0 0 1 2.5 2.5l-.1.1a1.8 1.8 0 0 0 .9 3h.2a1.8 1.8 0 0 1 0 3.6h-.2a1.8 1.8 0 0 0-.9 3Z" />
+          </svg>
+          <span data-i18n="Settings">Settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="app-layout">
+      <main class="viewer">
+        <section class="document-list-panel">
+          <div class="panel-heading">
+            <h2 id="data-list-title" data-i18n="Workshop Repair Guide">Workshop Repair Guide</h2>
+            <span id="document-count" class="count-badge">0</span>
+          </div>
+          <p id="document-hint" class="empty-hint" data-i18n="Select a data language and vehicle to find documents.">Select a data language and vehicle to find documents.</p>
+          <div id="tree-filter-row" class="tree-filter-row" hidden>
+            <input id="tree-filter-input" type="search" autocomplete="off"
+              placeholder="Filter documents and sections…"
+              aria-label="Filter the tree"
+              data-i18n-placeholder="Filter documents and sections…"
+              data-i18n-aria-label="Filter the tree">
+            <button id="tree-expand-all" class="tree-action-button" type="button" disabled
+              title="Expand all document sections" aria-label="Expand all document sections"
+              data-i18n-title="Expand all document sections" data-i18n-aria-label="Expand all document sections">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="4.5" y="4.5" width="15" height="15" rx="2" />
+                <path d="M12 8v8m-4-4h8" />
+              </svg>
+            </button>
+            <button id="tree-collapse-all" class="tree-action-button" type="button" disabled
+              title="Collapse all document sections" aria-label="Collapse all document sections"
+              data-i18n-title="Collapse all document sections" data-i18n-aria-label="Collapse all document sections">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect x="4.5" y="4.5" width="15" height="15" rx="2" />
+                <path d="M8 12h8" />
+              </svg>
+            </button>
+          </div>
+          <div class="document-tree-scroll">
+            <p id="tree-filter-empty" class="tree-filter-empty" role="status" hidden
+              data-i18n="No tree entries match this filter.">No tree entries match this filter.</p>
+            <div id="document-list" class="document-tree"></div>
+          </div>
+        </section>
+
+        <section id="document-panel" class="document-panel">
+          <div id="document-heading" class="document-heading">
+            <h1 data-i18n="Ready to read local data">Ready to read local data</h1>
+            <p data-i18n="The source archives are opened locally. No cloud connection is used.">The source archives are opened locally. No cloud connection is used.</p>
+          </div>
+          <article id="document-text" class="document-text" aria-live="polite"></article>
+        </section>
+      </main>
+    </div>
+
+    <footer class="app-statusbar" aria-label="Current selection" data-i18n-aria-label="Current selection">
+      <span id="vehicle-context-status" class="vehicle-context-status" title="Vehicle: not selected" data-i18n="Vehicle: not selected" data-i18n-title="Vehicle: not selected">Vehicle: not selected</span>
+      <span id="source-status" class="source-status app-statusbar-center" data-i18n="Add a data folder in Settings to begin">Add a data folder in Settings to begin</span>
+      <div class="app-statusbar-right">
+        <span id="language-context-status" class="context-status-item" data-i18n="Data language: —">Data language: —</span>
+        <span id="group-context-status" class="context-status-item" data-i18n="Repair manuals">Repair manuals</span>
+        <span id="dataset-context-status" class="context-status-item" data-i18n="0 packages">0 packages</span>
+        <span id="app-version" class="app-version" title="Application version" aria-label="Application version"
+          data-i18n-title="Application version" data-i18n-aria-label="Application version">—</span>
+      </div>
+    </footer>
+
+    <dialog id="vehicle-dialog" class="vehicle-dialog" aria-labelledby="vehicle-dialog-title">
+      <header class="vehicle-dialog-header">
+        <div>
+          <h2 id="vehicle-dialog-title" data-i18n="Vehicle selection">Vehicle selection</h2>
+          <p data-i18n="Choose a data language and vehicle. Searches use all configured datasets.">Choose a data language and vehicle. Searches use all configured datasets.</p>
+        </div>
+        <button id="close-vehicle-selection" class="toolbar-icon-button dialog-close-button"
+          type="button" aria-label="Close vehicle selection" title="Close vehicle selection" data-i18n-aria-label="Close vehicle selection" data-i18n-title="Close vehicle selection">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+      <div class="vehicle-dialog-body">
+        <section class="form-section">
+          <h2 data-i18n="Data sources">Data sources</h2>
+          <p id="loaded-datasets-summary" class="dataset-summary" data-i18n="No data folders are configured. Add one in Settings.">No data folders are configured. Add one in Settings.</p>
+          <div class="selection-grid source-selection-grid">
+            <div>
+              <label for="locale-select" data-i18n="Data language">Data language</label>
+              <select id="locale-select" disabled>
+                <option value="" data-i18n="Add a data folder in Settings first">Add a data folder in Settings first</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section vehicle-section">
+          <h2 data-i18n="Vehicle">Vehicle</h2>
+          <div class="selection-grid">
+            <div>
+              <label for="make-select" data-i18n="Make">Make</label>
+              <select id="make-select" disabled><option value="" data-i18n="Choose a make">Choose a make</option></select>
+            </div>
+            <div>
+              <label for="model-select" data-i18n="Sales model">Sales model</label>
+              <select id="model-select" disabled><option value="" data-i18n="Choose a model">Choose a model</option></select>
+            </div>
+            <div>
+              <label for="year-select" data-i18n="Model year">Model year</label>
+              <select id="year-select" disabled><option value="" data-i18n="Any model year">Any model year</option></select>
+            </div>
+            <div>
+              <label for="engine-select" data-i18n="Engine">Engine</label>
+              <select id="engine-select" disabled><option value="" data-i18n="Any engine">Any engine</option></select>
+            </div>
+            <div>
+              <label for="gearbox-select" data-i18n="Gearbox">Gearbox</label>
+              <select id="gearbox-select" disabled><option value="" data-i18n="Any gearbox">Any gearbox</option></select>
+            </div>
+            <div>
+              <label for="gearbox-type-select" data-i18n="Gearbox type / number">Gearbox type / number</label>
+              <select id="gearbox-type-select" disabled><option value="" data-i18n="Any gearbox type / number">Any gearbox type / number</option></select>
+            </div>
+            <div>
+              <label for="drive-select" data-i18n="Final drive">Final drive</label>
+              <select id="drive-select" disabled><option value="" data-i18n="Any final drive">Any final drive</option></select>
+            </div>
+          </div>
+          <button id="find-documents" class="primary-button full-width" type="button" disabled>
+            <span data-i18n="Find repair documents">Find repair documents</span>
+          </button>
+        </section>
+
+        <p id="data-notes" class="data-notes" aria-live="polite"></p>
+      </div>
+    </dialog>
+
+    <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-dialog-title">
+      <header class="settings-dialog-header">
+        <div>
+          <h2 id="settings-dialog-title" data-i18n="Settings">Settings</h2>
+        </div>
+        <button id="close-settings" class="toolbar-icon-button dialog-close-button"
+          type="button" aria-label="Close settings" title="Close settings" data-i18n-aria-label="Close settings" data-i18n-title="Close settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </header>
+      <div class="settings-dialog-body">
+        <section class="form-section settings-dataset-section">
+          <div class="settings-section-heading">
+            <div>
+              <h2 data-i18n="Data folders">Data folders</h2>
+              <p data-i18n="Select one or more brand base folders from an ElsaWin dataset installer. The viewer reads their files in place without installing or modifying them.">Select one or more brand base folders from an ElsaWin dataset installer. The viewer reads their files in place without installing or modifying them.</p>
+            </div>
+            <button id="add-data-folder" class="primary-button" type="button" data-i18n="Add data folder">Add data folder</button>
+          </div>
+          <p id="settings-dataset-empty" class="empty-hint" data-i18n="No data folders added yet.">No data folders added yet.</p>
+          <ul id="settings-dataset-list" class="settings-dataset-list"></ul>
+        </section>
+        <section class="form-section language-settings-section">
+          <div class="settings-section-heading">
+            <div>
+              <h2 data-i18n="Data languages">Data languages</h2>
+              <p data-i18n="Choose which dataset languages appear in vehicle selection. Applying prepares vehicle search indexes for the selected data languages.">Choose which dataset languages appear in vehicle selection. Applying prepares vehicle search indexes for the selected data languages.</p>
+            </div>
+          </div>
+          <div id="enabled-language-list" class="enabled-language-list"></div>
+          <p id="enabled-language-status" class="cache-limit-status" aria-live="polite"></p>
+          <div class="language-settings-actions">
+            <button id="save-enabled-languages" class="primary-button" type="button" data-i18n="Apply data languages">Apply data languages</button>
+          </div>
+        </section>
+        <section class="form-section interface-language-section">
+          <h2 data-i18n="Interface language">Interface language</h2>
+          <p class="cache-settings-description" data-i18n="Automatic follows your system locale when that language is supported.">Automatic follows your system locale when that language is supported.</p>
+          <div class="interface-language-controls">
+            <div>
+              <label for="ui-language-select" data-i18n="Display language">Display language</label>
+              <select id="ui-language-select"></select>
+            </div>
+            <button id="save-ui-language" class="primary-button" type="button" data-i18n="Apply interface language">Apply interface language</button>
+          </div>
+        </section>
+        <section class="form-section cache-settings-section">
+          <h2 data-i18n="On-disk cache">On-disk cache</h2>
+          <p class="cache-settings-description"><span data-i18n="Extracted archive members are stored locally to speed up later reads. Least recently used files are removed when the cache exceeds this limit. Cache folder:">Extracted archive members are stored locally to speed up later reads. Least recently used files are removed when the cache exceeds this limit. Cache folder:</span> <code id="cache-folder-path">Loading…</code>. <span data-i18n="Recently used or in-progress files may keep the cache temporarily above the limit.">Recently used or in-progress files may keep the cache temporarily above the limit.</span></p>
+          <div class="cache-limit-controls">
+            <div>
+              <label for="cache-limit-gib" data-i18n="Maximum cache size (GiB)">Maximum cache size (GiB)</label>
+              <input id="cache-limit-gib" type="number" min="0.25" max="4096" step="0.25" value="1" />
+            </div>
+            <button id="save-cache-limit" class="primary-button" type="button" data-i18n="Apply limit">Apply limit</button>
+          </div>
+          <p id="cache-limit-status" class="cache-limit-status" aria-live="polite"></p>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="image-viewer-dialog" class="image-viewer-dialog"
+      aria-labelledby="image-viewer-caption">
+      <header class="image-viewer-toolbar">
+        <p id="image-viewer-caption" class="image-viewer-caption" data-i18n="Image viewer">Image viewer</p>
+        <div class="image-viewer-actions">
+          <button id="image-viewer-reset" class="image-viewer-button" type="button" data-i18n="Reset view">Reset view</button>
+          <button id="image-viewer-close" class="image-viewer-button" type="button" aria-label="Close image viewer" data-i18n-aria-label="Close image viewer">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+            <span data-i18n="Close">Close</span>
+          </button>
+        </div>
+      </header>
+      <div id="image-viewer-viewport" class="image-viewer-viewport" tabindex="0"
+        aria-label="Image. Use the scroll wheel to zoom and drag to move."
+        data-i18n-aria-label="Image. Use the scroll wheel to zoom and drag to move.">
+        <img id="image-viewer-image" alt="" draggable="false" />
+      </div>
+      <p class="image-viewer-help" data-i18n="Scroll to zoom · Drag to move · Double-click to zoom">Scroll to zoom · Drag to move · Double-click to zoom</p>
+    </dialog>
+
+    <dialog id="busy-dialog" class="busy-dialog" aria-labelledby="busy-message" tabindex="-1">
+      <div class="busy-dialog-content" role="status" aria-live="polite" aria-atomic="true">
+        <span class="busy-spinner" aria-hidden="true"></span>
+        <span id="busy-message" data-i18n="Loading…">Loading…</span>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("nl-NL", "Nederlands", {
   "The linked manual section is not available for the selected vehicle.": "De aangesloten handleiding is niet beschikbaar voor het gekozen voertuig.",
   "Current-flow diagrams": "Bedradingsschema’s",
   "service package found.one": "{count} Service pakket gevonden",
-  "service package found.other": "{count} Servicepakketten gevonden"
+  "service package found.other": "{count} Servicepakketten gevonden",
+  "Sales type": "Verkoopmodel",
 });

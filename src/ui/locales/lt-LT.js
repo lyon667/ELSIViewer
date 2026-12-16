@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("lt-LT", "Lietuvių", {
   "enabled data language applied.few": "Įdiegtos {count} įgalintos duomenų kalbos.",
   "enabled data language applied.many": "{count} Įdiegtos duomenų kalbos.",
   "service package found.few": "Rasta {count} paslaugų paketas",
-  "service package found.many": "{count} Paslaugų paketų rinkinys"
+  "service package found.many": "{count} Paslaugų paketų rinkinys",
+  "Sales type": "Pardavimo tipas",
 });

@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("tr-TR", "Türkçe", {
   "The linked manual section is not available for the selected vehicle.": "Bağlantılı kılavuz bölümü seçilen araç için mevcut değildir.",
   "Current-flow diagrams": "Elektrik şemaları",
   "service package found.one": "{count} servis paketleri bulundu",
-  "service package found.other": "{count} servis paketleri bulundu"
+  "service package found.other": "{count} servis paketleri bulundu",
+  "Sales type": "Satış tipi",
 });

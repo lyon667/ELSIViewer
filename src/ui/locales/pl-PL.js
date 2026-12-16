@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("pl-PL", "Polski", {
   "enabled data language applied.few": "Wprowadzono {count} włączone języki danych.",
   "enabled data language applied.many": "Wprowadzono {count} języków danych.",
   "service package found.few": "Znaleziono {count} pakiety usługowe",
-  "service package found.many": "Znaleziono {count} pakietów serwisowych"
+  "service package found.many": "Znaleziono {count} pakietów serwisowych",
+  "Sales type": "Rodzaj sprzedaży",
 });

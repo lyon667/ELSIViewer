@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("hu-HU", "Magyar", {
   "The linked manual section is not available for the selected vehicle.": "A kapcsolódó kézikönyv nem áll rendelkezésre a kiválasztott jármű számára.",
   "Current-flow diagrams": "Kapcsolási rajzok",
   "service package found.one": "{count} szolgáltatási csomag található",
-  "service package found.other": "{count} szolgáltatási csomag megtalálható"
+  "service package found.other": "{count} szolgáltatási csomag megtalálható",
+  "Sales type": "Eladási típus",
 });

@@ -5,7 +5,7 @@ const path = require('node:path');
 const { AccessDatabase, normalizeName } = require('./access.cjs');
 const { decodeHtml } = require('./html.cjs');
 
-const VEHICLE_INDEX_VERSION = 2;
+const VEHICLE_INDEX_VERSION = 4;
 
 const FIELD_ALIASES = {
   marke: ['make', 'makecode', 'brand', 'brandcode', 'manufacturer', 'manufacturercode'],
@@ -164,6 +164,25 @@ function vehicleSalesTypeCode(row) {
   return vehicleType;
 }
 
+function vehicleSalesModelCode(row) {
+  const salesType = vehicleSalesTypeCode(row);
+  const equipment = code(field(row, 'Ausstattung', 'trim', 'equipment'));
+  const aggregate = code(field(row, 'Aggregat', 'aggregate'));
+  if (!salesType || !equipment || !aggregate) return null;
+  const value = `${salesType}${equipment}${aggregate}`.toUpperCase();
+  return /^[A-Z0-9]{5,6}$/.test(value) ? value : null;
+}
+
+function selectedVehicleTypeCodes(selection) {
+  const vehicleTypes = Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
+    ? selection.vehicleTypes
+    : selection.vehicleType ? [selection.vehicleType] : [];
+  const values = [...vehicleTypes, selection.salesModelCode]
+    .map((value) => code(value))
+    .filter(Boolean);
+  return [...new Map(values.map((value) => [value.toLowerCase(), value])).values()];
+}
+
 function modelOptionLabel(model) {
   const salesTypes = [...new Set((model.salesTypeCodes || []).filter(Boolean))].sort();
   return salesTypes.length
@@ -320,6 +339,7 @@ function buildVehicleCatalog(database, locale, supportedMakeCodes) {
       modelYear: code(field(row, 'Modelljahr_numerisch', 'model year', 'year')),
       vehicleType: code(field(row, 'Fahrzeugklasse', 'vtyp', 'vehicle type')),
       modelSalesTypeCode: model.salesTypeCode,
+      salesModelCode: vehicleSalesModelCode(row),
       body: code(field(row, 'Karosserie', 'body')),
       variantIds: saleVariantIds,
     });
@@ -399,17 +419,34 @@ function filterVehicleVariants(records, fieldName, selectedCode) {
 
 function vehicleOptionsFromCatalogs(catalogs, makeCode, selected) {
   const makeKey = makeCode.toLowerCase();
-  const models = mergeOptionLists(catalogs.map((catalog) => catalog.models.filter((item) =>
+  const allModels = mergeOptionLists(catalogs.map((catalog) => catalog.models.filter((item) =>
     item.makeCode.toLowerCase() === makeKey)), (item) => item.key.toLowerCase())
     .map((item) => ({ ...item, label: modelOptionLabel(item) }))
     .sort((left, right) => left.label.localeCompare(right.label));
-  const model = models.find((item) => item.key.toLowerCase() === String(selected.modelKey || '').toLowerCase()) ||
-    models.find((item) => item.designation.toLowerCase() === String(selected.model || '').toLowerCase() &&
-      (!selected.vehicleType || item.vehicleTypes.includes(selected.vehicleType)));
-  const modelKey = model?.key.toLowerCase();
-  const sales = model ? catalogs.flatMap((catalog) => catalog.sales
-    .filter((sale) => sale.makeCode.toLowerCase() === makeKey && sale.modelKey.toLowerCase() === modelKey)
+  const salesModelCodeAvailable = catalogs.some((catalog) => catalog.sales.some((sale) =>
+    sale.makeCode.toLowerCase() === makeKey && Boolean(sale.salesModelCode)));
+  const requestedSalesModelCode = String(selected.salesModelCode || '').trim().toUpperCase();
+  const matchingSales = requestedSalesModelCode ? catalogs.flatMap((catalog) => catalog.sales
+    .filter((sale) => sale.makeCode.toLowerCase() === makeKey &&
+      sale.salesModelCode?.toUpperCase() === requestedSalesModelCode)
     .map((sale) => ({ catalog, sale }))) : [];
+  const matchingModelKeys = new Set(matchingSales.map(({ sale }) => sale.modelKey.toLowerCase()));
+  const models = requestedSalesModelCode
+    ? allModels.filter((item) => matchingModelKeys.has(item.key.toLowerCase()))
+    : allModels;
+  const selectedModelKey = String(selected.modelKey || '').toLowerCase();
+  const model = requestedSalesModelCode
+    ? models.find((item) => item.key.toLowerCase() === selectedModelKey) || models[0] || null
+    : models.find((item) => item.key.toLowerCase() === selectedModelKey) ||
+      models.find((item) => item.designation.toLowerCase() === String(selected.model || '').toLowerCase() &&
+        (!selected.vehicleType || item.vehicleTypes.includes(selected.vehicleType)));
+  const modelKey = model?.key.toLowerCase();
+  const sales = requestedSalesModelCode
+    ? matchingSales
+    : model ? catalogs.flatMap((catalog) => catalog.sales
+      .filter((sale) => sale.makeCode.toLowerCase() === makeKey && sale.modelKey.toLowerCase() === modelKey)
+      .map((sale) => ({ catalog, sale }))) : [];
+  const salesModelCodeMatched = Boolean(requestedSalesModelCode && matchingSales.length);
   const years = mergeStringLists([sales.map(({ sale }) => sale.modelYear).filter(Boolean)]);
   const modelYear = years.includes(String(selected.modelYear || '')) ? String(selected.modelYear) : '';
 
@@ -465,10 +502,14 @@ function vehicleOptionsFromCatalogs(catalogs, makeCode, selected) {
     gearboxes,
     gearboxTypes,
     finalDrives,
+    salesModelCodeAvailable,
+    salesModelCodeInput: requestedSalesModelCode,
+    salesModelCodeNotFound: Boolean(requestedSalesModelCode && !salesModelCodeMatched),
     selection: {
       makeCode,
       model: model?.designation || '',
       modelKey: model?.key || '',
+      salesModelCode: salesModelCodeMatched ? requestedSalesModelCode : '',
       vehicleType: vehicleTypes.length === 1 ? vehicleTypes[0] : '',
       vehicleTypes,
       modelYear,
@@ -566,9 +607,7 @@ function applicableAuDocuments(database, locale, selection, archive) {
     warnings.push('The AU database has no vehicle-applicability table; results may include other vehicle types.');
   }
 
-  const selectedTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : []).map((value) => String(value).trim()).filter(Boolean);
+  const selectedTypes = selectedVehicleTypeCodes(selection).map((value) => String(value).trim()).filter(Boolean);
   if (!selectedTypes.length) warnings.push('The selected vehicle has no type code for AU matching; results may be broader.');
 
   const makeCode = String(selection.makeCode || archive.brandCode || '').toLowerCase();
@@ -757,9 +796,7 @@ function applicableSazPackages(database, locale, selection, dataPackage) {
   const index = sazDatabaseIndex(database);
   const warnings = [];
   const makeCode = String(selection.makeCode || '').toLowerCase();
-  const selectedTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : []).map((value) => String(value).trim()).filter(Boolean);
+  const selectedTypes = selectedVehicleTypeCodes(selection).map((value) => String(value).trim()).filter(Boolean);
   if (!selectedTypes.length) warnings.push('The selected vehicle has no type code for SAZ matching; results may be broader.');
   const packages = [];
   let prConstrained = false;
@@ -951,9 +988,7 @@ function hs2DocumentsForOperations(database, archive, operationIds, linkTable, i
 
 function applicableTechnicalInformation(database, selection, archive) {
   const warnings = [];
-  const selectedTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : []).map((value) => String(value).toLowerCase());
+  const selectedTypes = selectedVehicleTypeCodes(selection).map((value) => String(value).toLowerCase());
   const matchesVehicle = (row) => {
     if (hasField(row, 'MarkenID') && !matchesCode(field(row, 'MarkenID'), selection.makeCode)) return false;
     if (hasField(row, 'VTyp6Steller') && !matchesVehicleTypeMask(field(row, 'VTyp6Steller'), selectedTypes)) return false;
@@ -1033,9 +1068,7 @@ function applicableMaintenanceTasks(database, selection, archive) {
     return { tasks: [], warnings: [`Maintenance index is missing table(s): ${missing.join(', ')}.`] };
   }
 
-  const selectedTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : []).map((value) => String(value).toLowerCase());
+  const selectedTypes = selectedVehicleTypeCodes(selection).map((value) => String(value).toLowerCase());
   const pointApplicabilityRows = database.rows('wt_wartungspunkt_fahrzeug');
   const eventApplicabilityRows = database.rows('wt_wartungsereignis_fahrzeug');
   const applicabilityRows = [
@@ -1307,9 +1340,7 @@ function applicableSnkEntries(database, locale, selection, packageId, sourceLabe
 
   const index = snkDatabaseIndex(database);
   const requestedLocale = String(locale || '').toLowerCase();
-  const vehicleTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : [])
+  const vehicleTypes = selectedVehicleTypeCodes(selection)
     .map((value) => aposIdentifier(value).toUpperCase()).filter(Boolean);
   if (!vehicleTypes.length) warnings.push('The selected vehicle has no type code for SNK matching; results may be broader.');
   const makeCode = aposIdentifier(selection.makeCode);
@@ -1494,9 +1525,7 @@ function applicableAposGroups(database, locale, selection) {
 
   const makeCode = aposIdentifier(selection.makeCode).toLowerCase();
   const year = aposIdentifier(selection.modelYear);
-  const vehicleTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : [])
+  const vehicleTypes = selectedVehicleTypeCodes(selection)
     .map((value) => aposIdentifier(value).toUpperCase()).filter(Boolean);
   if (!vehicleTypes.length) warnings.push('The selected vehicle has no type code for APOS matching; results may be broader.');
 
@@ -2055,10 +2084,7 @@ function applicableCurrentFlowDiagrams(database, selection, archive) {
   const planRows = database.rows('STROMLAUFPLAN');
   const descriptions = database.rows('STROMLAUFPLAN_BEZEICHNUNG');
   const pageRows = database.rows('SEITEN_BEZEICHNUNG');
-  const vehicleTypes = (Array.isArray(selection.vehicleTypes) && selection.vehicleTypes.length
-    ? selection.vehicleTypes
-    : selection.vehicleType ? [selection.vehicleType] : [])
-    .map((value) => value.toLowerCase());
+  const vehicleTypes = selectedVehicleTypeCodes(selection).map((value) => value.toLowerCase());
   const selectedYear = /^\d{4}$/.test(String(selection.modelYear || '')) ? Number(selection.modelYear) : null;
   const selectedEngine = code(selection.engineCode);
   const descriptionIndex = new Map();
@@ -2241,9 +2267,7 @@ function applicableDocuments(database, vehicle, family = 'rl') {
   }
 
   const matchingIds = new Set();
-  const vehicleTypes = Array.isArray(vehicle.vehicleTypes) && vehicle.vehicleTypes.length
-    ? vehicle.vehicleTypes
-    : vehicle.vehicleType ? [vehicle.vehicleType] : [];
+  const vehicleTypes = selectedVehicleTypeCodes(vehicle);
   for (const row of applications) {
     if (!matchesCode(field(row, 'marke'), vehicle.makeCode)) continue;
     if (vehicleTypes.length && !vehicleTypes.some((vehicleType) => matchesCode(field(row, 'vtyp'), vehicleType))) continue;
@@ -2430,6 +2454,7 @@ class ElsaDataService {
           saved.locale !== String(locale).toLowerCase() || saved.fingerprint !== fingerprint ||
           !saved.catalog || !Array.isArray(saved.catalog.makes) || !Array.isArray(saved.catalog.models) ||
           !Array.isArray(saved.catalog.sales) || !Array.isArray(saved.catalog.variants) ||
+          !saved.catalog.sales.every((sale) => Object.hasOwn(sale, 'salesModelCode')) ||
           !Array.isArray(saved.catalog.notes) || !saved.catalog.descriptions ||
           !Array.isArray(saved.catalog.gearboxTypes)) return null;
       return saved.catalog;

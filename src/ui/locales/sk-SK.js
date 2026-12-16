@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("sk-SK", "Slovenčina", {
   "enabled data language applied.few": "Používa sa {count} povolené dátové jazyky.",
   "enabled data language applied.many": "{count} Využitie povolených dátových jazykov.",
   "service package found.few": "{count} servisné balíky nájdené",
-  "service package found.many": "{count} Služobné balíky nájdené"
+  "service package found.many": "{count} Služobné balíky nájdené",
+  "Sales type": "Predajný typ",
 });

@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("fi-FI", "Suomi", {
   "The linked manual section is not available for the selected vehicle.": "Linkitetty käsikirjoitus ei ole käytettävissä valitulle ajoneuvolle.",
   "Current-flow diagrams": "Virtapiirikaaviot",
   "service package found.one": "{count} palvelupaketti löytyi",
-  "service package found.other": "{count} palvelupakettia löytyi"
+  "service package found.other": "{count} palvelupakettia löytyi",
+  "Sales type": "Myyntimalli",
 });

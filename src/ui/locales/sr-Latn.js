@@ -532,5 +532,6 @@ window.elsiviewerI18n.register("sr-Latn", "Srpski (latinica)", {
   "paint and lacquer page found.few": "{count} boje i lacker vodič stranice pronađene",
   "illustration could not be loaded.few": "{count} Ilustracija nije uspela da se naplati.",
   "enabled data language applied.few": "Primenjeni {count} omogućeni jezici podataka.",
-  "service package found.few": "Pronađeno {count} paketa usluga"
+  "service package found.few": "Pronađeno {count} paketa usluga",
+  "Sales type": "Prodajni tip",
 });

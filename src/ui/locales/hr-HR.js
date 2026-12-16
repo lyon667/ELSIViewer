@@ -532,5 +532,6 @@ window.elsiviewerI18n.register("hr-HR", "Hrvatski", {
   "paint and lacquer page found.few": "Pronađena {count} stranica za slikanje i lakiranje",
   "illustration could not be loaded.few": "Nije bilo moguće učitati {count} ilustracije.",
   "enabled data language applied.few": "Primijenjeno {count} omogućene jezike podataka.",
-  "service package found.few": "Pronađeno {count} paketa"
+  "service package found.few": "Pronađeno {count} paketa",
+  "Sales type": "Prodajni tip",
 });

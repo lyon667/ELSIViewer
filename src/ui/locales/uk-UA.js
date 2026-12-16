@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("uk-UA", "Українська", {
   "enabled data language applied.few": "Використовується {count} увімкнені мови даних.",
   "enabled data language applied.many": "Використовується {count} дозволених мов даних.",
   "service package found.few": "Знайдено {count} пакети послуг",
-  "service package found.many": "{count} Послуги знайдені"
+  "service package found.many": "{count} Послуги знайдені",
+  "Sales type": "Торговий тип",
 });

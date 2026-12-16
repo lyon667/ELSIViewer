@@ -21,5 +21,6 @@ window.elsiviewerI18n.register("fr-CA", "Français (Canada)", {
   "Find current-flow diagrams": "Rechercher · Schémas de câblage",
   "Find technical information": "Rechercher · Information technique de service",
   "Find maintenance information": "Rechercher · Fiches d’entretien",
-  "Current-flow diagrams": "Schémas de câblage"
+  "Current-flow diagrams": "Schémas de câblage",
+  "Sales type": "Type de vente",
 });

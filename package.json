@@ -1,7 +1,7 @@
 {
   "name": "elsiviewer",
   "productName": "Electronic Service Information Viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "license": "GPL-2.0-or-later",
   "description": "Offline desktop viewer for workshop service information",
@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "7zip-bin-full": "^26.6.0",
-    "electron": "^45.6.1",
+    "electron": "^45.8.0",
     "electron-builder": "^26.18.0"
   },
   "build": {

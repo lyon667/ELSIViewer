@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("nb-NO", "Norsk bokmål", {
   "The linked manual section is not available for the selected vehicle.": "Den koblede manuelle delen er ikke tilgjengelig for det valgte kjøretøyet.",
   "Current-flow diagrams": "Koblingsskjemaer",
   "service package found.one": "{count} Pakke av tjenester funnet",
-  "service package found.other": "{count} Pakker funnet"
+  "service package found.other": "{count} Pakker funnet",
+  "Sales type": "Typenummer",
 });

@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("ja-JP", "日本語", {
   "The linked manual section is not available for the selected vehicle.": "リンクされたマニュアルセクションは、選択された車両には利用できません。",
   "Current-flow diagrams": "配線図",
   "service package found.one": "{count} サービスパッケージが見つかりました",
-  "service package found.other": "{count} サービスパッケージが見つかりました"
+  "service package found.other": "{count} サービスパッケージが見つかりました",
+  "Sales type": "モデル コード",
 });

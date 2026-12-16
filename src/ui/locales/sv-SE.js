@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("sv-SE", "Svenska", {
   "The linked manual section is not available for the selected vehicle.": "Den länkade manuella delen är inte tillgänglig för det valda fordonet.",
   "Current-flow diagrams": "Kopplingsscheman",
   "service package found.one": "{count} paket hittades",
-  "service package found.other": "{count} servicepaket hittade"
+  "service package found.other": "{count} servicepaket hittade",
+  "Sales type": "Modellkod",
 });

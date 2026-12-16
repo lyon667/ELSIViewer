@@ -532,5 +532,6 @@ window.elsiviewerI18n.register("lv-LV", "Latviešu", {
   "paint and lacquer page found.zero": "{count} krāsošana un lakieru ceļvedis lapas atrastas",
   "illustration could not be loaded.zero": "{count} ilustrācijas neizdodas uzlādēt.",
   "enabled data language applied.zero": "Atbilstoši {count} datu valodas.",
-  "service package found.zero": "{count} pakalpojuma paketes atrasts"
+  "service package found.zero": "{count} pakalpojuma paketes atrasts",
+  "Sales type": "Pārdošanas tips",
 });

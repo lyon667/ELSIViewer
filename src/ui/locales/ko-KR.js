@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("ko-KR", "한국어", {
   "The linked manual section is not available for the selected vehicle.": "링크된 매뉴얼 섹션은 선택한 차량에 대해 사용할 수 없습니다.",
   "Current-flow diagrams": "배선도",
   "service package found.one": "{count} 서비스 패키지 찾았습니다.",
-  "service package found.other": "{count} 서비스 패키지 찾았습니다."
+  "service package found.other": "{count} 서비스 패키지 찾았습니다.",
+  "Sales type": "세일즈 모델",
 });

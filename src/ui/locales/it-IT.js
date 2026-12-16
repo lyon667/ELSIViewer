@@ -532,5 +532,6 @@ window.elsiviewerI18n.register("it-IT", "Italiano", {
   "paint and lacquer page found.many": "{count} pagine di guida per la pittura e il lacquer trovate",
   "illustration could not be loaded.many": "Impossibile caricare {count} illustrazioni.",
   "enabled data language applied.many": "{count} lingue di dati abilitate.",
-  "service package found.many": "{count} pacchetti di servizio trovati"
+  "service package found.many": "{count} pacchetti di servizio trovati",
+  "Sales type": "Modello",
 });

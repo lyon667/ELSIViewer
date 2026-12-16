@@ -5,6 +5,7 @@ const elements = {
   locale: document.getElementById('locale-select'),
   make: document.getElementById('make-select'),
   model: document.getElementById('model-select'),
+  salesModelCode: document.getElementById('sales-model-code-input'),
   year: document.getElementById('year-select'),
   engine: document.getElementById('engine-select'),
   gearbox: document.getElementById('gearbox-select'),
@@ -74,6 +75,7 @@ let documentRequest = 0;
 let optionsRequest = 0;
 let documentOpenRequest = 0;
 let activeVehicleTypes = [];
+let activeSalesModelCode = '';
 let activeDocument = null;
 let availableDocuments = [];
 let activeDiagram = null;
@@ -718,6 +720,7 @@ function updateContextStatus() {
   const vehicleParts = [
     selectedLabel(elements.make),
     selectedLabel(elements.model),
+    activeSalesModelCode && t('Sales type {code}', { code: activeSalesModelCode }),
     elements.year.value ? t('Model year {year}', { year: elements.year.value }) : '',
     selectedLabel(elements.engine),
     selectedLabel(elements.gearbox),
@@ -774,6 +777,9 @@ function applyUiLanguagePreference(settings = null) {
 
 function clearVehicleSelections() {
   activeVehicleTypes = [];
+  activeSalesModelCode = '';
+  elements.salesModelCode.value = '';
+  elements.salesModelCode.disabled = true;
   fillSelect(elements.make, 'Choose a make', [], (item) => item, (item) => item);
   fillSelect(elements.model, 'Choose a sales model', [], (item) => item, (item) => item);
   fillSelect(elements.year, 'Any model year', [], (item) => item, (item) => item);
@@ -944,6 +950,7 @@ function formatCopyReference(type, fields) {
   const vehicle = [
     elements.make.value ? elements.make.selectedOptions[0]?.textContent : '',
     elements.model.value ? elements.model.selectedOptions[0]?.textContent : '',
+    selection.salesModelCode && `Sales type ${selection.salesModelCode}`,
     selection.modelYear && `MY ${selection.modelYear}`,
     selection.vehicleType && `Type ${selection.vehicleType}`,
     selection.engineCode && `Engine ${selection.engineCode}`,
@@ -1381,6 +1388,7 @@ function currentSelection() {
     makeCode: elements.make.value,
     model: model?.designation || '',
     modelKey: model?.key || '',
+    salesModelCode: activeSalesModelCode,
     vehicleType: activeVehicleTypes.length === 1 ? activeVehicleTypes[0] : '',
     vehicleTypes: activeVehicleTypes,
     modelYear: elements.year.value,
@@ -1394,6 +1402,7 @@ function currentSelection() {
 function applyVehicleOptions(result) {
   const selected = result.selection;
   activeVehicleTypes = selected.vehicleTypes || [];
+  activeSalesModelCode = selected.salesModelCode || '';
   fillSelect(elements.make, 'Choose a make', result.makes, (item) => item.code, (item) => `${item.label} (${item.code})`, selected.makeCode);
   fillSelect(
     elements.model,
@@ -1403,13 +1412,21 @@ function applyVehicleOptions(result) {
     (item) => item.label,
     selected.modelKey ? JSON.stringify([selected.modelKey, selected.model]) : '',
   );
+  elements.salesModelCode.disabled = !selected.makeCode || !result.salesModelCodeAvailable;
+  elements.salesModelCode.value = result.salesModelCodeAvailable
+    ? result.salesModelCodeInput || activeSalesModelCode
+    : '';
+  elements.salesModelCode.setCustomValidity('');
   fillSelect(elements.year, 'Any model year', result.years, (item) => item, (item) => item, selected.modelYear);
   fillSelect(elements.engine, 'Any engine', result.engines, (item) => item.code, (item) => `${item.label} (${item.code})`, selected.engineCode);
   fillSelect(elements.gearbox, 'Any gearbox', result.gearboxes, (item) => item.code, (item) => `${item.label} (${item.code})`, selected.gearboxCode);
   fillSelect(elements.gearboxType, 'Any gearbox type / number', result.gearboxTypes, (item) => item, (item) => item, selected.gearboxType);
   fillSelect(elements.drive, 'Any final drive', result.finalDrives, (item) => item.code, (item) => `${item.label} (${item.code})`, selected.finalDriveCode);
   elements.find.disabled = !selected.makeCode || !selected.model;
-  optionNotes = result.notes;
+  optionNotes = [...result.notes];
+  if (result.salesModelCodeNotFound) {
+    optionNotes.push(t('No matching sales type code was found for this make.'));
+  }
   setNotes([...datasetWarnings, ...optionNotes]);
   updateContextStatus();
   renderStartupState();
@@ -1429,7 +1446,7 @@ async function refreshVehicleOptions(changedSelect = null, selectionOverride = n
   const requestId = ++optionsRequest;
   elements.find.disabled = true;
   activeVehicleTypes = [];
-  const orderedSelects = [elements.make, elements.model, elements.year, elements.engine, elements.gearbox, elements.gearboxType, elements.drive];
+  const orderedSelects = [elements.make, elements.salesModelCode, elements.model, elements.year, elements.engine, elements.gearbox, elements.gearboxType, elements.drive];
   const changedIndex = orderedSelects.indexOf(changedSelect);
   const firstDisabledIndex = changedIndex < 0 ? 0 : changedIndex + 1;
   for (let index = firstDisabledIndex; index < orderedSelects.length; index += 1) {
@@ -4076,7 +4093,7 @@ elements.openVehicleSelection.addEventListener('click', () => {
 });
 elements.closeVehicleSelection.addEventListener('click', () => elements.vehicleDialog.close());
 elements.busyDialog.addEventListener('cancel', (event) => event.preventDefault());
-elements.vehicleDialog.addEventListener('click', (event) => {
+elements.vehicleDialog.addEventListener('pointerdown', (event) => {
   if (event.target === elements.vehicleDialog) elements.vehicleDialog.close();
 });
 elements.navigateBack.addEventListener('click', () => navigateDocumentHistory('back'));
@@ -4114,8 +4131,34 @@ if (typeof ResizeObserver === 'function') {
   window.addEventListener('resize', updateToolbarDensity);
 }
 elements.locale.addEventListener('change', changePreferredDataLanguage);
+elements.salesModelCode.addEventListener('input', () => elements.salesModelCode.setCustomValidity(''));
+elements.salesModelCode.addEventListener('change', () => {
+  const salesModelCode = elements.salesModelCode.value.trim().toUpperCase();
+  elements.salesModelCode.value = salesModelCode;
+  if (salesModelCode && !/^[A-Z0-9]{5,6}$/.test(salesModelCode)) {
+    elements.salesModelCode.setCustomValidity(t('Enter a 5- or 6-character alphanumeric sales type code.'));
+    elements.salesModelCode.reportValidity();
+    elements.find.disabled = true;
+    return;
+  }
+  elements.salesModelCode.setCustomValidity('');
+  const selection = currentSelection();
+  selection.salesModelCode = salesModelCode;
+  refreshVehicleOptions(elements.salesModelCode, selection);
+});
+elements.salesModelCode.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  elements.salesModelCode.blur();
+});
 for (const select of [elements.make, elements.model, elements.year, elements.engine, elements.gearbox, elements.gearboxType, elements.drive]) {
-  select.addEventListener('change', (event) => refreshVehicleOptions(event.currentTarget));
+  select.addEventListener('change', (event) => {
+    if (select === elements.make || select === elements.model) {
+      activeSalesModelCode = '';
+      elements.salesModelCode.value = '';
+    }
+    refreshVehicleOptions(event.currentTarget);
+  });
 }
 elements.find.addEventListener('click', () => {
   if (elements.vehicleDialog.open) elements.vehicleDialog.close();

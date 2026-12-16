@@ -532,5 +532,6 @@ window.elsiviewerI18n.register("ro-RO", "Română", {
   "paint and lacquer page found.few": "{count} pagini de ghid de pictură și lacquer găsite",
   "illustration could not be loaded.few": "{count} de ilustrații nu au reușit să fie încărcate.",
   "enabled data language applied.few": "Aplicat {count} limbi de date activate.",
-  "service package found.few": "{count} pachete de servicii găsite"
+  "service package found.few": "{count} pachete de servicii găsite",
+  "Sales type": "Tip vanzare",
 });

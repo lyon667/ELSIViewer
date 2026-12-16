@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("zh-CN", "简体中文", {
   "The linked manual section is not available for the selected vehicle.": "链接的手册部分不适用于所选择的车辆。",
   "Current-flow diagrams": "电路图",
   "service package found.one": "{count} 件服务包 已找到",
-  "service package found.other": "{count} 件服务包 已找到"
+  "service package found.other": "{count} 件服务包 已找到",
+  "Sales type": "销售类型",
 });

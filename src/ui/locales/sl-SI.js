@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("sl-SI", "Slovenščina", {
   "enabled data language applied.two": "Uporabite {count} omogočene jezike podatkov.",
   "enabled data language applied.few": "Uporablja se {count} omogočene jezike podatkov.",
   "service package found.two": "{count} servisnih paketov najdemo",
-  "service package found.few": "Najdenih {count} paketov storitev"
+  "service package found.few": "Najdenih {count} paketov storitev",
+  "Sales type": "Prodajni tip",
 });

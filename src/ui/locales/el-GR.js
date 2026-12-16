@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("el-GR", "Ελληνικά", {
   "The linked manual section is not available for the selected vehicle.": "Το συνδεδεμένο εγχειρίδιο δεν είναι διαθέσιμο για το επιλεγμένο όχημα.",
   "Current-flow diagrams": "Ηλεκτρικά διαγράμματα",
   "service package found.one": "{count} πακέτο υπηρεσιών βρέθηκε",
-  "service package found.other": "Βρέθηκαν {count} πακέτα υπηρεσιών"
+  "service package found.other": "Βρέθηκαν {count} πακέτα υπηρεσιών",
+  "Sales type": "Εμπορικός τύπος",
 });

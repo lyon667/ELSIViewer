@@ -70,5 +70,6 @@ window.elsiviewerI18n.register("pt-PT", "Português (Portugal)", {
   "Loading configured data folders…": "A carregar as pastas de dados configuradas…",
   "No make-matched dataset contains an AU archive for this language.": "Não há conjunto de dados compatível contendo um ficheiro AU para este idioma.",
   "repair group found.many": "{count} reparações encontrados",
-  "damage and repair entry found.many": "{count} danos e reparações encontrados"
+  "damage and repair entry found.many": "{count} danos e reparações encontrados",
+  "Sales type": "Modelo comercial",
 });

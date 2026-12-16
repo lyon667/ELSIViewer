@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("et-EE", "Eesti", {
   "The linked manual section is not available for the selected vehicle.": "Seotud juhend ei ole valitud sõidukile saadaval.",
   "Current-flow diagrams": "Elektriskeemid",
   "service package found.one": "{count} Pakett leitud",
-  "service package found.other": "{count} paketi paketi leidnud"
+  "service package found.other": "{count} paketi paketi leidnud",
+  "Sales type": "Müügitüüp",
 });

@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("bg-BG", "Български", {
   "The linked manual section is not available for the selected vehicle.": "Свързаният ръчен раздел не е достъпен за избрания автомобил.",
   "Current-flow diagrams": "Електрически схеми",
   "service package found.one": "Намерени са {count} пакет услуги",
-  "service package found.other": "Намерени са {count} пакета"
+  "service package found.other": "Намерени са {count} пакета",
+  "Sales type": "тип продажба",
 });

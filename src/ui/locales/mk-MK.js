@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("mk-MK", "Македонски", {
   "The linked manual section is not available for the selected vehicle.": "Вклучената ручна секција не е достапна за избраното возило.",
   "Current-flow diagrams": "Електрични шеми",
   "service package found.one": "Пронајдени {count} пакети за услуги",
-  "service package found.other": "Пронајдени {count} пакети за услуги"
+  "service package found.other": "Пронајдени {count} пакети за услуги",
+  "Sales type": "Продажен тип",
 });

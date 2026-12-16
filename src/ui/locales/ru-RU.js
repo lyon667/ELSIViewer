@@ -548,5 +548,6 @@ window.elsiviewerI18n.register("ru-RU", "Русский", {
   "enabled data language applied.few": "Применены {count} уполномоченные языки данных.",
   "enabled data language applied.many": "Применены {count} доступных языков данных.",
   "service package found.few": "{count} сервисных пакетов найдены",
-  "service package found.many": "{count} сервисных пакетов найдены"
+  "service package found.many": "{count} сервисных пакетов найдены",
+  "Sales type": "Модель",
 });

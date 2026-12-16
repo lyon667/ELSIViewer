@@ -516,5 +516,6 @@ window.elsiviewerI18n.register("da-DK", "Dansk", {
   "The linked manual section is not available for the selected vehicle.": "Den linkede manual er ikke tilgængelig for det valgte køretøj.",
   "Current-flow diagrams": "Strømskemaer",
   "service package found.one": "{count} servicepakke fundet",
-  "service package found.other": "{count} servicepakker fundet"
+  "service package found.other": "{count} servicepakker fundet",
+  "Sales type": "Salgstype",
 });

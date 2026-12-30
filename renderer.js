@@ -12,6 +12,8 @@ const elements = {
   gearboxType: document.getElementById('gearbox-type-select'),
   drive: document.getElementById('drive-select'),
   find: document.getElementById('find-documents'),
+  recentVehicles: document.getElementById('recent-vehicle-select'),
+  forgetRecentVehicles: document.getElementById('forget-recent-vehicles'),
   notes: document.getElementById('data-notes'),
   vehicleContextStatus: document.getElementById('vehicle-context-status'),
   languageContextStatus: document.getElementById('language-context-status'),
@@ -110,6 +112,9 @@ let pendingPrintHeight = null;
 let printPreparationActive = false;
 const GIB = 1024 ** 3;
 const MAX_NAVIGATION_HISTORY = 30;
+const RECENT_VEHICLES_KEY = 'elsiviewer.recentVehicles';
+const MAX_RECENT_VEHICLES = 10;
+const selectFilters = new Map();
 const i18n = window.elsiviewerI18n;
 
 function t(key, values = {}) {
@@ -1323,6 +1328,7 @@ function hasVehicleSelection() {
 }
 
 function findActiveDataGroup() {
+  rememberCurrentVehicle();
   recordNavigationTransition(activeDataGroup);
   if (activeDataGroup === 'igg' || activeDataGroup === 'ki2') return findIndexedManuals(activeDataGroup);
   if (activeDataGroup === 'slp') return findCurrentFlowDiagrams();
@@ -1372,6 +1378,128 @@ function fillSelect(select, placeholder, items, valueOf, labelOf, selectedValue 
   } else {
     select.value = '';
   }
+  applySelectFilter(select);
+}
+
+// Narrows a vehicle field's options to those containing every typed word.
+function applySelectFilter(select) {
+  const input = selectFilters.get(select);
+  if (!input) return;
+  const terms = foldReferenceText(input.value).split(' ').filter(Boolean);
+  let visible = 0;
+  for (const option of select.options) {
+    const matches = !option.value || terms.every((term) => foldReferenceText(option.textContent).includes(term));
+    option.hidden = !matches;
+    if (matches && option.value) visible += 1;
+  }
+  input.classList.toggle('no-matches', terms.length > 0 && visible === 0);
+  // Short lists are quicker to scan than to search.
+  input.hidden = !input.value && select.options.length <= 11;
+}
+
+function addSelectFilter(select) {
+  const label = select.parentElement?.querySelector(`label[for="${select.id}"]`);
+  if (!label) return;
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'select-filter';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  setUiAttribute(input, 'placeholder', 'Filter…');
+  setUiAttribute(input, 'title', 'Type to filter the list, Enter to choose the first match');
+  const row = document.createElement('div');
+  row.className = 'select-label-row';
+  label.replaceWith(row);
+  row.append(label, input);
+  selectFilters.set(select, input);
+  input.addEventListener('input', () => applySelectFilter(select));
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.value = '';
+      applySelectFilter(select);
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const match = [...select.options].find((option) => option.value && !option.hidden);
+    if (!match || select.disabled) return;
+    if (select.value !== match.value) {
+      select.value = match.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    select.focus();
+  });
+}
+
+function loadRecentVehicles() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(RECENT_VEHICLES_KEY) || '[]');
+    return Array.isArray(stored)
+      ? stored.filter((item) => item && typeof item.label === 'string' && item.selection?.makeCode && item.selection?.model)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentVehicles(vehicles) {
+  try {
+    localStorage.setItem(RECENT_VEHICLES_KEY, JSON.stringify(vehicles));
+  } catch {
+    // Recent vehicles are a convenience; ignore unavailable storage.
+  }
+}
+
+function renderRecentVehicles() {
+  const vehicles = loadRecentVehicles();
+  fillSelect(elements.recentVehicles, 'Choose a recent vehicle', vehicles,
+    (item) => String(vehicles.indexOf(item)), (item) => item.label);
+  elements.forgetRecentVehicles.disabled = vehicles.length === 0;
+}
+
+function currentVehicleLabel() {
+  const optionText = (select) => (select.value ? select.selectedOptions[0]?.textContent.trim() : '') || '';
+  const selection = currentSelection();
+  return [
+    optionText(elements.make).replace(/\s*\([^)]*\)$/, ''),
+    optionText(elements.model),
+    selection.salesModelCode,
+    selection.modelYear,
+    selection.engineCode,
+    selection.gearboxCode,
+    selection.gearboxType,
+    selection.finalDriveCode,
+  ].filter(Boolean).join(' · ');
+}
+
+function rememberCurrentVehicle() {
+  if (!hasVehicleSelection()) return;
+  const selection = currentSelection();
+  const key = JSON.stringify(selection);
+  const vehicles = [
+    { label: currentVehicleLabel(), locale: elements.locale.value, selection },
+    ...loadRecentVehicles().filter((item) => JSON.stringify(item.selection) !== key),
+  ].slice(0, MAX_RECENT_VEHICLES);
+  saveRecentVehicles(vehicles);
+  renderRecentVehicles();
+}
+
+async function openRecentVehicle(index) {
+  const vehicle = loadRecentVehicles()[index];
+  if (!vehicle) return;
+  if (vehicle.locale && [...elements.locale.options].some((option) => option.value === vehicle.locale)) {
+    elements.locale.value = vehicle.locale;
+  }
+  for (const input of selectFilters.values()) input.value = '';
+  await refreshVehicleOptions(null, vehicle.selection);
+  if (!hasVehicleSelection()) {
+    setStatus('That vehicle is not available in the configured data.', true);
+    return;
+  }
+  if (elements.vehicleDialog.open) elements.vehicleDialog.close();
+  findActiveDataGroup();
 }
 
 function currentSelection() {
@@ -1488,7 +1616,10 @@ async function loadConfiguredDataFolders() {
   try {
     const result = await window.elsiviewer.loadConfiguredDataFolders();
     optionNotes = [];
-    await applyConfiguredDatasets(result, { selection: {}, locale: '' });
+    const [lastVehicle] = loadRecentVehicles();
+    await applyConfiguredDatasets(result, lastVehicle
+      ? { selection: lastVehicle.selection, locale: lastVehicle.locale || '' }
+      : { selection: {}, locale: '' });
     if (result.folders?.some((folder) => folder.error)) {
       setStatus('Some configured data folders could not be opened. Review them in Settings.', true);
     }
@@ -4453,6 +4584,20 @@ elements.find.addEventListener('click', () => {
   if (elements.vehicleDialog.open) elements.vehicleDialog.close();
   findActiveDataGroup();
 });
+for (const select of [elements.make, elements.model, elements.year, elements.engine, elements.gearbox, elements.gearboxType, elements.drive]) {
+  addSelectFilter(select);
+}
+elements.recentVehicles.addEventListener('change', () => {
+  const value = elements.recentVehicles.value;
+  elements.recentVehicles.value = '';
+  if (/^\d+$/.test(value)) openRecentVehicle(Number(value));
+});
+elements.forgetRecentVehicles.addEventListener('click', () => {
+  saveRecentVehicles([]);
+  renderRecentVehicles();
+  setStatus('Recent vehicles cleared');
+});
+renderRecentVehicles();
 
 window.elsiviewer.getAppVersion().then((version) => {
   const normalizedVersion = String(version || '').trim();

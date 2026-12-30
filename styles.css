@@ -375,6 +375,67 @@ select {
   text-transform: none;
 }
 
+.recent-vehicle-row {
+  margin-bottom: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e6ebef;
+}
+
+.recent-vehicle-row label {
+  margin-top: 0;
+}
+
+.recent-vehicle-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.recent-vehicle-controls select {
+  min-width: 0;
+  flex: 1;
+}
+
+.recent-vehicle-controls .settings-remove-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.select-label-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.select-label-row label {
+  flex: none;
+}
+
+.form-section input.select-filter {
+  width: 9em;
+  min-width: 0;
+  height: 24px;
+  margin: 0 0 4px;
+  padding: 0 7px;
+  border: 1px solid #d8dee4;
+  border-radius: 4px;
+  background: #fff;
+  color: #263442;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.form-section input.select-filter:focus {
+  border-color: #4284aa;
+  outline: none;
+}
+
+.form-section input.select-filter.no-matches {
+  border-color: #cc6b62;
+  background: #fff7f6;
+}
+
 .form-section select:disabled,
 .form-section input[type="text"]:disabled {
   background: #f0f2f4;

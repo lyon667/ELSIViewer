@@ -184,9 +184,9 @@ html { background:#fff; color:#202a33; }
 body { margin:12px; padding:0; font:13px/1.4 Arial,sans-serif; background:#fff; }
 table { border-collapse:collapse; max-width:100%; }
 td, th { vertical-align:top; }
-table.A4_WIDTH { width:100%; }
+table.A4_WIDTH, table:has(> tbody > tr > td.A4_WIDTH) { width:100%; }
 img.slp-diagram-image { display:block; width:100%; max-width:100%; height:auto; border:0; background:#fff; cursor:zoom-in; }
-img.slp-diagram-image.slp-fixed-size { margin:4px 0 8px 1.5em; }
+img.slp-diagram-image.slp-location-drawing { margin:4px 0 8px 1.5em; }
 .head-left { font-size:22px; }
 .head-center { font-size:16px; text-align:center; }
 .head-right { font-size:22px; text-align:right; white-space:nowrap; }
@@ -221,7 +221,8 @@ input[type="image"] { width:22px; height:22px; object-fit:contain; cursor:pointe
   .foot-right { font-size:10.5px; }
   font[size="+1"] { font-size:14px; }
   .abstand-standard { margin-top:6px!important; }
-  img.slp-diagram-image.slp-fixed-size { max-width:42%; margin:2px 0 4px 1.5em; }
+  img.slp-diagram-image.slp-location-drawing { max-width:42%; margin:2px 0 4px 1.5em; }
+  img.slp-diagram-image.slp-sheet-image { width:100%!important; }
   table.erlaeutrg-leg, table.erlaeutrg-explo, .bild-titel { break-inside:avoid; page-break-inside:avoid; }
   .slp-hover-label, .slp-active-label { background:none!important; outline:none; }
 }
@@ -459,11 +460,13 @@ async function inlineSlpDiagrams(html, pageUrl, packageId) {
     }
     const safeAttributes = attributes
       .replace(/\s+(?:src|href|type|class|alt|width|height|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    // Location drawings (fuse box, relay carrier) carry a pixel size; diagrams use width="100%".
+    // Location drawings (fuse box, relay carrier, ~250px) carry a pixel size, as do
+    // whole sheets drawn as one landscape page (842px); diagrams use width="100%".
     const widthMatch = attributes.match(/\bwidth\s*=\s*(?:"(\d+)"|'(\d+)'|(\d+)(?=[\s>]|$))/i);
     const fixedWidth = Number(widthMatch?.[1] || widthMatch?.[2] || widthMatch?.[3]) || 0;
     const sizing = fixedWidth ? ` style="width:${fixedWidth}px"` : '';
-    const className = fixedWidth ? 'slp-diagram-image slp-fixed-size' : 'slp-diagram-image';
+    const className = !fixedWidth ? 'slp-diagram-image'
+      : fixedWidth <= 400 ? 'slp-diagram-image slp-location-drawing' : 'slp-diagram-image slp-sheet-image';
     output.push(imageUrl
       ? `<img${safeAttributes}${sizing} src="${imageUrl}" class="${className}" alt="Current-flow diagram">`
       : '<span class="slp-diagram-unavailable">Diagram image unavailable</span>');

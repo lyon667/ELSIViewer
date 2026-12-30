@@ -213,6 +213,18 @@ table.erlaeutrg-leg { margin-left:3em; }
 .slp-hover-label,.slp-active-label { background:#fff1b8!important; outline:1px solid #e0b94c; }
 input[type="image"] { width:22px; height:22px; object-fit:contain; cursor:pointer; }
 @media print { body { margin:0; } input[type="image"] { display:none; } }
+@page { size:A4; margin:12mm 10mm; }
+@media print {
+  body { font-size:10.5px; line-height:1.25; }
+  .head-left, .head-right { font-size:16px; }
+  .head-center { font-size:12px; }
+  .foot-right { font-size:10.5px; }
+  font[size="+1"] { font-size:14px; }
+  .abstand-standard { margin-top:6px!important; }
+  img.slp-diagram-image.slp-fixed-size { max-width:42%; margin:2px 0 4px 1.5em; }
+  table.erlaeutrg-leg, table.erlaeutrg-explo, .bild-titel { break-inside:avoid; page-break-inside:avoid; }
+  .slp-hover-label, .slp-active-label { background:none!important; outline:none; }
+}
 `;
 
 const embeddedPrintSupport = `

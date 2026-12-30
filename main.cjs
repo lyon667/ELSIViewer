@@ -324,9 +324,39 @@ function normalizeSvgTextSizes(bytes) {
   return Buffer.from(normalized, 'utf8');
 }
 
+// SVGs authored for the Adobe SVG Viewer plug-in often omit the SVG and XLink
+// namespaces, which Chromium requires to render them at all.
+function addSvgNamespaces(bytes) {
+  const svg = bytes.toString('utf8');
+  const root = svg.match(/<svg\b[^>]*>/i);
+  if (!root) return bytes;
+  let tag = root[0];
+  if (!/\sxmlns\s*=/.test(tag)) tag = tag.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  if (!/\sxmlns:xlink\s*=/.test(tag) && /\bxlink:/.test(svg)) {
+    tag = tag.replace(/^<svg\b/i, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  }
+  if (tag === root[0]) return bytes;
+  return Buffer.from(svg.slice(0, root.index) + tag + svg.slice(root.index + root[0].length), 'utf8');
+}
+
+// The same plug-in accepted unitless CSS lengths ("font-size:6") that browsers
+// drop, and the fonts it names are often not installed.
+function fixLegacySvgStyles(bytes) {
+  const svg = bytes.toString('utf8');
+  const fixed = svg.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (block, open, css, close) => open + css
+    .replace(/(font-size|stroke-width)\s*:\s*(\d*\.?\d+)(?=\s*[;}])/gi, '$1:$2px')
+    .replace(/(font-family\s*:\s*)([^;}]+)/gi, (declaration, prefix, families) =>
+      /sans-serif/i.test(families) ? declaration : `${prefix}${families.trim()}, Arial, Helvetica, sans-serif`) + close);
+  return fixed === svg ? bytes : Buffer.from(fixed, 'utf8');
+}
+
+function normalizeSvg(bytes) {
+  return addSvgNamespaces(fixLegacySvgStyles(normalizeSvgTextSizes(bytes)));
+}
+
 async function decodeSvgz(bytes, memberPath) {
   try {
-    return normalizeSvgTextSizes(await gunzipAsync(bytes));
+    return normalizeSvg(await gunzipAsync(bytes));
   } catch (gzipError) {
     try {
       if (bytes.length < 18 || bytes[0] !== 0x1f || bytes[1] !== 0x8b || bytes[2] !== 8) throw gzipError;
@@ -349,7 +379,7 @@ async function decodeSvgz(bytes, memberPath) {
       const svgText = decoded.toString('utf8');
       if (!/<svg(?:\s|>)/i.test(svgText) || !/<\/svg\s*>/i.test(svgText)) throw gzipError;
       console.warn(`SVGZ trailer is invalid in ${memberPath}; using its complete SVG deflate stream.`);
-      return normalizeSvgTextSizes(decoded);
+      return normalizeSvg(decoded);
     } catch (fallbackError) {
       if (fallbackError !== gzipError) {
         console.warn(`Could not recover the SVG deflate stream in ${memberPath}:`, fallbackError.message);
@@ -385,6 +415,8 @@ async function inlineSlpDiagrams(html, pageUrl, packageId) {
         let bytes = await fs.readFile(located.path);
         if (/\.svgz$/i.test(memberPath) && bytes[0] === 0x1f && bytes[1] === 0x8b) {
           bytes = await decodeSvgz(bytes, memberPath);
+        } else {
+          bytes = normalizeSvg(bytes);
         }
         imageUrl = `data:image/svg+xml;base64,${bytes.toString('base64')}`;
         dataUris.set(key, imageUrl);

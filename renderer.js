@@ -3503,6 +3503,294 @@ function renderXmlElement(node, images) {
   return element;
 }
 
+// Legacy ElsaWin 3.x repair documents (<WRKSHOPM>) use an uppercase schema
+// unrelated to the <h-kap>/<handlung> one rendered above.
+const legacyHeaderTags = new Set([
+  'marke', 'lg', 'cartyp', 'ag', 'booktit', 'rg', 'chapter', 'section', 'enginid', 'gearid', 'gearno',
+]);
+
+function legacyFigure(name, images) {
+  const figure = document.createElement('figure');
+  figure.className = 'manual-figure legacy-figure';
+  const image = images?.[name.toLowerCase()];
+  if (image?.data && ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml'].includes(image.mimeType)) {
+    const element = document.createElement('img');
+    element.src = `data:${image.mimeType};base64,${image.data}`;
+    setUiAttribute(element, 'alt', 'Workshop illustration {name}', { name });
+    element.loading = 'lazy';
+    element.tabIndex = 0;
+    element.setAttribute('role', 'button');
+    setUiAttribute(element, 'aria-label', 'Open {alt} in the image viewer', { alt: element.alt });
+    figure.append(element);
+  } else {
+    const missing = document.createElement('span');
+    missing.className = 'missing-illustration';
+    setUiText(missing, 'Illustration unavailable: {name}', { name: name || 'unnamed' });
+    figure.append(missing);
+  }
+  return figure;
+}
+
+function applyLegacyStyle(element, node) {
+  const [slant, weight] = String(node.getAttribute('STYLE') || '').toUpperCase().split(/\s+/);
+  if (slant === 'ITAL') element.classList.add('legacy-italic');
+  if (weight === 'BOLD') element.classList.add('legacy-bold');
+  if (weight === 'INV') element.classList.add('legacy-crossref');
+}
+
+function appendLegacyChildren(target, parent, images) {
+  for (const child of parent.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+      if (child.nodeValue) target.append(document.createTextNode(child.nodeValue));
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      const rendered = renderLegacyElement(child, images);
+      if (rendered) target.append(rendered);
+    }
+  }
+}
+
+function renderLegacyList(node, images) {
+  const symbol = String(node.getAttribute('SYMBOL') || 'L').toUpperCase();
+  const list = document.createElement('ul');
+  list.className = `legacy-list legacy-list-${symbol.toLowerCase()}`;
+  let lastItem = null;
+  for (const child of node.childNodes) {
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    const tag = xmlName(child);
+    if (tag === 'it') {
+      lastItem = document.createElement('li');
+      applyLegacyStyle(lastItem, child);
+      const number = child.getAttribute('NR');
+      if (number) {
+        const position = document.createElement('span');
+        position.className = 'legacy-position';
+        position.textContent = `${number} -`;
+        lastItem.append(position);
+      }
+      appendLegacyChildren(lastItem, child, images);
+      list.append(lastItem);
+    } else if (tag === 'li') {
+      const nested = renderLegacyList(child, images);
+      if (lastItem) lastItem.append(nested);
+      else {
+        const item = document.createElement('li');
+        item.className = 'legacy-list-container';
+        item.append(nested);
+        list.append(item);
+      }
+    } else if (tag !== 'id') {
+      const rendered = renderLegacyElement(child, images);
+      if (rendered) list.append(rendered);
+    }
+  }
+  return list;
+}
+
+function renderLegacyTable(node, images) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'manual-table-scroll';
+  const table = document.createElement('table');
+  table.className = 'manual-table legacy-table';
+  const widths = String(node.getAttribute('COLW') || '').trim().split(/\s+/).map(Number).filter((value) => value > 0);
+  if (widths.length) {
+    const total = widths.reduce((sum, value) => sum + value, 0);
+    const colgroup = document.createElement('colgroup');
+    for (const width of widths) {
+      const col = document.createElement('col');
+      col.style.width = `${((width / total) * 100).toFixed(2)}%`;
+      colgroup.append(col);
+    }
+    table.append(colgroup);
+  }
+  for (const section of node.children) {
+    const sectionTag = xmlName(section);
+    if (!['th', 'tb'].includes(sectionTag)) continue;
+    const group = document.createElement(sectionTag === 'th' ? 'thead' : 'tbody');
+    for (const rowNode of section.children) {
+      if (xmlName(rowNode) !== 'tr') continue;
+      const row = document.createElement('tr');
+      for (const cellNode of rowNode.children) {
+        if (xmlName(cellNode) !== 'td') continue;
+        const cell = document.createElement(sectionTag === 'th' ? 'th' : 'td');
+        const span = Number(cellNode.getAttribute('COLSPAN'));
+        if (span > 1) cell.colSpan = span;
+        const align = String(cellNode.getAttribute('JUST') || '').toLowerCase();
+        if (['left', 'center', 'right'].includes(align)) cell.style.textAlign = align;
+        appendLegacyChildren(cell, cellNode, images);
+        row.append(cell);
+      }
+      group.append(row);
+    }
+    table.append(group);
+  }
+  wrapper.append(table);
+  return wrapper;
+}
+
+function renderLegacyElement(node, images) {
+  const tag = xmlName(node);
+  let element;
+  switch (tag) {
+    case 'li':
+      return renderLegacyList(node, images);
+    case 'table':
+      return renderLegacyTable(node, images);
+    case 'image':
+      return legacyFigure(node.getAttribute('NAME') || '', images);
+    case 'para':
+      if (!node.textContent.trim() && !node.children.length) return null;
+      element = document.createElement('p');
+      element.className = 'manual-paragraph legacy-paragraph';
+      applyLegacyStyle(element, node);
+      break;
+    case 'it':
+      element = document.createElement('span');
+      applyLegacyStyle(element, node);
+      break;
+    case 'pfeil': {
+      element = document.createElement('span');
+      element.className = 'legacy-arrow';
+      element.textContent = '→';
+      setUiAttribute(element, 'title', 'See illustration');
+      return element;
+    }
+    case 'tab':
+      element = document.createElement('span');
+      element.className = 'legacy-tab';
+      return element;
+    case 'line':
+      return document.createElement('br');
+    case 'frame': {
+      const level = node.getAttribute('TYPE');
+      element = document.createElement('aside');
+      element.className = `manual-callout ${level === '2' ? 'manual-warning' : level === '3' ? 'manual-caution' : 'manual-note'}`;
+      // The first line of a frame is its heading ("Warning", "Caution", ...).
+      const firstBreak = [...node.childNodes].findIndex((child) => xmlName(child) === 'line');
+      const heading = firstBreak > 0 ? [...node.childNodes].slice(0, firstBreak) : [];
+      if (heading.length && heading.every((child) => child.nodeType === Node.TEXT_NODE)) {
+        const strong = document.createElement('strong');
+        strong.className = 'manual-emphasis';
+        strong.textContent = heading.map((child) => child.nodeValue).join('').trim();
+        element.append(strong);
+        const rest = document.createElement('div');
+        for (const child of [...node.childNodes].slice(firstBreak + 1)) {
+          if (child.nodeType === Node.TEXT_NODE) rest.append(document.createTextNode(child.nodeValue || ''));
+          else if (child.nodeType === Node.ELEMENT_NODE) {
+            const rendered = renderLegacyElement(child, images);
+            if (rendered) rest.append(rendered);
+          }
+        }
+        element.append(rest);
+        return element;
+      }
+      break;
+    }
+    case 'displ':
+      element = document.createElement('div');
+      element.className = 'legacy-display';
+      break;
+    case 'idref': {
+      const target = node.getAttribute('DOKUMENT') || '';
+      const label = node.textContent.replace(/\s+/g, ' ').trim();
+      if (!/^[a-z0-9_-]+$/i.test(target)) {
+        element = document.createElement('span');
+        element.textContent = label;
+        return element;
+      }
+      element = document.createElement('a');
+      element.href = `#${target}`;
+      element.className = 'manual-reference';
+      element.dataset.referenceTarget = target;
+      element.dataset.referenceKind = 'idref';
+      element.dataset.referenceId = target;
+      setUiAttribute(element, 'title', 'Open referenced chapter and move to it in the manual tree');
+      element.textContent = label || target;
+      return element;
+    }
+    case 'xref': {
+      // Cross-manual reference; its visible text already precedes it in the paragraph.
+      const group = node.getElementsByTagName('RG')[0]?.getAttribute('RG') || '';
+      const chapter = node.getElementsByTagName('CHAPTER')[0]?.textContent.trim() || '';
+      const book = node.getElementsByTagName('BOOKTIT')[0]?.textContent.trim() || '';
+      if (!/^\d{1,3}$/.test(group)) return null;
+      const link = repairGroupReference(node, group, '↗', chapter || book);
+      link.classList.add('legacy-xref');
+      return link;
+    }
+    case 'id':
+    case 'forward':
+      return null;
+    default:
+      if (legacyHeaderTags.has(tag)) return null;
+      element = document.createElement('div');
+      element.className = `manual-xml-${tag.replace(/[^a-z0-9_-]/g, '')}`;
+  }
+  appendLegacyChildren(element, node, images);
+  return element;
+}
+
+function renderLegacyDocument(root, images, title) {
+  const content = document.createElement('div');
+  content.className = 'manual-document-content legacy-document';
+  const childText = (name) => [...root.children].find((child) => xmlName(child) === name)?.textContent.trim() || '';
+
+  const applicability = [
+    childText('cartyp'),
+    childText('enginid') && `Engine codes: ${childText('enginid')}`,
+    childText('gearno') && `Gearbox: ${childText('gearno')}${childText('gearid') ? ` (${childText('gearid')})` : ''}`,
+    !childText('gearno') && childText('gearid') && `Gearbox codes: ${childText('gearid')}`,
+  ].filter(Boolean);
+  if (applicability.length) {
+    const header = document.createElement('header');
+    header.className = 'manual-document-frontmatter legacy-applicability';
+    header.textContent = applicability.join(' · ');
+    content.append(header);
+  }
+  const section = childText('section');
+  if (section && section.replace(/\s+/g, ' ').toLowerCase() !== String(title || '').replace(/\s+/g, ' ').trim().toLowerCase()) {
+    const heading = document.createElement('h2');
+    heading.className = 'manual-section-title';
+    heading.textContent = section;
+    content.append(heading);
+  }
+
+  // A step illustration (TYPE="L") sits beside the content that follows it,
+  // up to the next illustration. Exploded views (TYPE="E") are full width and
+  // repeated on page breaks in the source, so later copies are dropped.
+  const shownExploded = new Set();
+  let flow = content;
+  for (const child of root.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      if (child.nodeValue.trim()) flow.append(document.createTextNode(child.nodeValue));
+      continue;
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    if (xmlName(child) === 'image') {
+      const name = child.getAttribute('NAME') || '';
+      if (String(child.getAttribute('TYPE')).toUpperCase() === 'E') {
+        flow = content;
+        if (shownExploded.has(name.toLowerCase())) continue;
+        shownExploded.add(name.toLowerCase());
+        const figure = legacyFigure(name, images);
+        figure.classList.add('legacy-figure-full');
+        content.append(figure);
+        continue;
+      }
+      const block = document.createElement('section');
+      block.className = 'legacy-step-block';
+      block.append(legacyFigure(name, images));
+      flow = document.createElement('div');
+      flow.className = 'legacy-step-text';
+      block.prepend(flow);
+      content.append(block);
+      continue;
+    }
+    const rendered = renderLegacyElement(child, images);
+    if (rendered) flow.append(rendered);
+  }
+  return content;
+}
+
 function renderDocumentXml(xml, images, title) {
   const parsed = new DOMParser().parseFromString(xml, 'application/xml');
   if (parsed.querySelector('parsererror')) {
@@ -3511,6 +3799,7 @@ function renderDocumentXml(xml, images, title) {
     fallback.textContent = xml;
     return fallback;
   }
+  if (xmlName(parsed.documentElement) === 'wrkshopm') return renderLegacyDocument(parsed.documentElement, images, title);
   const content = document.createElement('div');
   content.className = 'manual-document-content';
   assignXmlId(content, parsed.documentElement);
@@ -3586,7 +3875,7 @@ function renderActiveStream(targetId = '') {
   replaceElementContents(elements.text, content);
   if (targetId) {
     requestAnimationFrame(() => {
-      elements.text.querySelector(`#${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      elements.text.querySelector(`#${CSS.escape(targetId)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 }
@@ -3611,7 +3900,7 @@ async function openDocumentReference(targetId) {
   if (!activeDocument) return;
   const source = activeDocument.current;
   const targetStream = source.referenceTargets?.[targetId];
-  const localTarget = elements.text.querySelector(`#${targetId}`);
+  const localTarget = elements.text.querySelector(`#${CSS.escape(targetId)}`);
   if (targetStream === source.streamName || localTarget) {
     localTarget?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;

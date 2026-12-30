@@ -955,6 +955,35 @@ ipcMain.handle('data:print-pdf', async (event, packageId, memberPath) => {
   return { printed: true };
 });
 
+// Current-flow diagram pages mark each sheet with page-break-before; those are
+// only honoured when the frame prints its own document, not as part of the
+// main window.
+ipcMain.handle('data:print-slp-document', async (event, packageId, memberPath) => {
+  const normalizedPath = String(memberPath || '').replaceAll('\\', '/');
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== event.sender.mainFrame ||
+      !/^[a-f0-9]{64}$/i.test(String(packageId || '')) ||
+      normalizedPath.split('/').some((segment) => segment === '..') || normalizedPath.startsWith('/') ||
+      !/^docs\/slp\/[a-z0-9_-]+\/[a-z]{2}-[a-z]{2}\/[^/]+\.html?$/i.test(normalizedPath)) {
+    throw new Error('The selected diagram cannot be printed from this window.');
+  }
+
+  const frame = mainWindow.webContents.mainFrame.framesInSubtree.find((candidate) => {
+    if (candidate.isDestroyed() || candidate.detached) return false;
+    try {
+      const actual = new URL(candidate.url);
+      return actual.protocol === 'elsiviewer-data:' &&
+        actual.hostname.toLowerCase() === String(packageId).toLowerCase() &&
+        decodeURIComponent(actual.pathname).replace(/^\/+/, '').toLowerCase() === normalizedPath.toLowerCase();
+    } catch {
+      return false;
+    }
+  });
+  if (!frame) throw new Error('The current-flow diagram is no longer available.');
+  await frame.executeJavaScript('window.print()', true);
+  return { printed: true };
+});
+
 ipcMain.handle('window:change-zoom', (event, direction) => {
   if (!mainWindow || event.sender !== mainWindow.webContents ||
       event.senderFrame !== event.sender.mainFrame ||

@@ -654,6 +654,21 @@ async function printCurrentDocument() {
       }
       return;
     }
+    let frameLocation = null;
+    try {
+      frameLocation = new URL(frame.src);
+    } catch {
+      frameLocation = null;
+    }
+    const framePath = frameLocation ? decodeURIComponent(frameLocation.pathname).replace(/^\/+/, '') : '';
+    if (frameLocation?.protocol === 'elsiviewer-data:' && /^docs\/slp\//i.test(framePath)) {
+      try {
+        await window.elsiviewer.printSlpDocument(frameLocation.hostname, framePath);
+      } catch (error) {
+        setStatus(error.message || 'Could not print the current-flow diagram.', true);
+      }
+      return;
+    }
     printPreparationActive = true;
     document.body.classList.add('preparing-embedded-document-print');
     frame.style.setProperty('--print-frame-width', '182mm');

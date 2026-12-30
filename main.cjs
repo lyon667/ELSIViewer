@@ -186,6 +186,27 @@ table { border-collapse:collapse; max-width:100%; }
 td, th { vertical-align:top; }
 table.A4_WIDTH { width:100%; }
 img.slp-diagram-image { display:block; width:100%; max-width:100%; height:auto; border:0; background:#fff; cursor:zoom-in; }
+img.slp-diagram-image.slp-fixed-size { margin:4px 0 8px 1.5em; }
+.head-left { font-size:22px; }
+.head-center { font-size:16px; text-align:center; }
+.head-right { font-size:22px; text-align:right; white-space:nowrap; }
+.foot-right { font-size:14px; text-align:right; }
+table.cc { margin:0; }
+table.cc td { padding:0; }
+.einzug-standard { margin-left:1.5em!important; }
+.abstand-standard { margin-top:10px!important; }
+.absatz-hervor td { padding-top:6px; font-weight:bold; }
+.abstand-leg-block { margin-top:8px!important; }
+.titel-leg-block { font-weight:normal; }
+table.erlaeutrg-leg { margin-left:3em; }
+.einzug-nummer { min-width:3.5em; padding-right:6px!important; white-space:nowrap; }
+.bild-titel { margin:4px 0; font-weight:bold; }
+.color-leg { padding:0 3px; }
+.hinweis-kopf { font-weight:bold; }
+.hinweis-icon { width:16px; height:16px; vertical-align:-3px; }
+.einzug-liste { width:1.2em; }
+.bullet-wingdings { font-size:0; }
+.bullet-wingdings::before { content:"\\25C6"; font-size:9px; }
 .slp-diagram-unavailable { display:block; min-height:60px; padding:16px; border:1px solid #d7dce2; color:#8a4545; }
 .slp-bez { padding:2px 7px; }
 .slp-bt-einzug-nummer,.slp-vp-einzug-nummer { min-width:34px; padding:2px 5px; color:#1769aa; cursor:pointer; font-weight:600; }
@@ -425,9 +446,14 @@ async function inlineSlpDiagrams(html, pageUrl, packageId) {
       console.error(`Could not inline SLP diagram image ${sourceValue}:`, error);
     }
     const safeAttributes = attributes
-      .replace(/\s+(?:src|href|type|class|alt|width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+      .replace(/\s+(?:src|href|type|class|alt|width|height|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    // Location drawings (fuse box, relay carrier) carry a pixel size; diagrams use width="100%".
+    const widthMatch = attributes.match(/\bwidth\s*=\s*(?:"(\d+)"|'(\d+)'|(\d+)(?=[\s>]|$))/i);
+    const fixedWidth = Number(widthMatch?.[1] || widthMatch?.[2] || widthMatch?.[3]) || 0;
+    const sizing = fixedWidth ? ` style="width:${fixedWidth}px"` : '';
+    const className = fixedWidth ? 'slp-diagram-image slp-fixed-size' : 'slp-diagram-image';
     output.push(imageUrl
-      ? `<img${safeAttributes} src="${imageUrl}" class="slp-diagram-image" alt="Current-flow diagram">`
+      ? `<img${safeAttributes}${sizing} src="${imageUrl}" class="${className}" alt="Current-flow diagram">`
       : '<span class="slp-diagram-unavailable">Diagram image unavailable</span>');
   }
   output.push(html.slice(offset));

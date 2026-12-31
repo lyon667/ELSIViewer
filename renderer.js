@@ -12,6 +12,8 @@ const elements = {
   gearboxType: document.getElementById('gearbox-type-select'),
   drive: document.getElementById('drive-select'),
   find: document.getElementById('find-documents'),
+  recentVehicles: document.getElementById('recent-vehicle-select'),
+  forgetRecentVehicles: document.getElementById('forget-recent-vehicles'),
   notes: document.getElementById('data-notes'),
   vehicleContextStatus: document.getElementById('vehicle-context-status'),
   languageContextStatus: document.getElementById('language-context-status'),
@@ -110,6 +112,9 @@ let pendingPrintHeight = null;
 let printPreparationActive = false;
 const GIB = 1024 ** 3;
 const MAX_NAVIGATION_HISTORY = 30;
+const RECENT_VEHICLES_KEY = 'elsiviewer.recentVehicles';
+const MAX_RECENT_VEHICLES = 10;
+const selectFilters = new Map();
 const i18n = window.elsiviewerI18n;
 
 function t(key, values = {}) {
@@ -646,6 +651,21 @@ async function printCurrentDocument() {
         }
       } catch (error) {
         setStatus(error.message || 'Could not start the embedded PDF print dialog. Use the PDF viewer toolbar.', true);
+      }
+      return;
+    }
+    let frameLocation = null;
+    try {
+      frameLocation = new URL(frame.src);
+    } catch {
+      frameLocation = null;
+    }
+    const framePath = frameLocation ? decodeURIComponent(frameLocation.pathname).replace(/^\/+/, '') : '';
+    if (frameLocation?.protocol === 'elsiviewer-data:' && /^docs\/slp\//i.test(framePath)) {
+      try {
+        await window.elsiviewer.printSlpDocument(frameLocation.hostname, framePath);
+      } catch (error) {
+        setStatus(error.message || 'Could not print the current-flow diagram.', true);
       }
       return;
     }
@@ -1323,6 +1343,7 @@ function hasVehicleSelection() {
 }
 
 function findActiveDataGroup() {
+  rememberCurrentVehicle();
   recordNavigationTransition(activeDataGroup);
   if (activeDataGroup === 'igg' || activeDataGroup === 'ki2') return findIndexedManuals(activeDataGroup);
   if (activeDataGroup === 'slp') return findCurrentFlowDiagrams();
@@ -1372,6 +1393,128 @@ function fillSelect(select, placeholder, items, valueOf, labelOf, selectedValue 
   } else {
     select.value = '';
   }
+  applySelectFilter(select);
+}
+
+// Narrows a vehicle field's options to those containing every typed word.
+function applySelectFilter(select) {
+  const input = selectFilters.get(select);
+  if (!input) return;
+  const terms = foldReferenceText(input.value).split(' ').filter(Boolean);
+  let visible = 0;
+  for (const option of select.options) {
+    const matches = !option.value || terms.every((term) => foldReferenceText(option.textContent).includes(term));
+    option.hidden = !matches;
+    if (matches && option.value) visible += 1;
+  }
+  input.classList.toggle('no-matches', terms.length > 0 && visible === 0);
+  // Short lists are quicker to scan than to search.
+  input.hidden = !input.value && select.options.length <= 11;
+}
+
+function addSelectFilter(select) {
+  const label = select.parentElement?.querySelector(`label[for="${select.id}"]`);
+  if (!label) return;
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'select-filter';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  setUiAttribute(input, 'placeholder', 'Filter…');
+  setUiAttribute(input, 'title', 'Type to filter the list, Enter to choose the first match');
+  const row = document.createElement('div');
+  row.className = 'select-label-row';
+  label.replaceWith(row);
+  row.append(label, input);
+  selectFilters.set(select, input);
+  input.addEventListener('input', () => applySelectFilter(select));
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.value = '';
+      applySelectFilter(select);
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const match = [...select.options].find((option) => option.value && !option.hidden);
+    if (!match || select.disabled) return;
+    if (select.value !== match.value) {
+      select.value = match.value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    select.focus();
+  });
+}
+
+function loadRecentVehicles() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(RECENT_VEHICLES_KEY) || '[]');
+    return Array.isArray(stored)
+      ? stored.filter((item) => item && typeof item.label === 'string' && item.selection?.makeCode && item.selection?.model)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentVehicles(vehicles) {
+  try {
+    localStorage.setItem(RECENT_VEHICLES_KEY, JSON.stringify(vehicles));
+  } catch {
+    // Recent vehicles are a convenience; ignore unavailable storage.
+  }
+}
+
+function renderRecentVehicles() {
+  const vehicles = loadRecentVehicles();
+  fillSelect(elements.recentVehicles, 'Choose a recent vehicle', vehicles,
+    (item) => String(vehicles.indexOf(item)), (item) => item.label);
+  elements.forgetRecentVehicles.disabled = vehicles.length === 0;
+}
+
+function currentVehicleLabel() {
+  const optionText = (select) => (select.value ? select.selectedOptions[0]?.textContent.trim() : '') || '';
+  const selection = currentSelection();
+  return [
+    optionText(elements.make).replace(/\s*\([^)]*\)$/, ''),
+    optionText(elements.model),
+    selection.salesModelCode,
+    selection.modelYear,
+    selection.engineCode,
+    selection.gearboxCode,
+    selection.gearboxType,
+    selection.finalDriveCode,
+  ].filter(Boolean).join(' · ');
+}
+
+function rememberCurrentVehicle() {
+  if (!hasVehicleSelection()) return;
+  const selection = currentSelection();
+  const key = JSON.stringify(selection);
+  const vehicles = [
+    { label: currentVehicleLabel(), locale: elements.locale.value, selection },
+    ...loadRecentVehicles().filter((item) => JSON.stringify(item.selection) !== key),
+  ].slice(0, MAX_RECENT_VEHICLES);
+  saveRecentVehicles(vehicles);
+  renderRecentVehicles();
+}
+
+async function openRecentVehicle(index) {
+  const vehicle = loadRecentVehicles()[index];
+  if (!vehicle) return;
+  if (vehicle.locale && [...elements.locale.options].some((option) => option.value === vehicle.locale)) {
+    elements.locale.value = vehicle.locale;
+  }
+  for (const input of selectFilters.values()) input.value = '';
+  await refreshVehicleOptions(null, vehicle.selection);
+  if (!hasVehicleSelection()) {
+    setStatus('That vehicle is not available in the configured data.', true);
+    return;
+  }
+  if (elements.vehicleDialog.open) elements.vehicleDialog.close();
+  findActiveDataGroup();
 }
 
 function currentSelection() {
@@ -1488,7 +1631,10 @@ async function loadConfiguredDataFolders() {
   try {
     const result = await window.elsiviewer.loadConfiguredDataFolders();
     optionNotes = [];
-    await applyConfiguredDatasets(result, { selection: {}, locale: '' });
+    const [lastVehicle] = loadRecentVehicles();
+    await applyConfiguredDatasets(result, lastVehicle
+      ? { selection: lastVehicle.selection, locale: lastVehicle.locale || '' }
+      : { selection: {}, locale: '' });
     if (result.folders?.some((folder) => folder.error)) {
       setStatus('Some configured data folders could not be opened. Review them in Settings.', true);
     }
@@ -3503,6 +3649,294 @@ function renderXmlElement(node, images) {
   return element;
 }
 
+// Legacy ElsaWin 3.x repair documents (<WRKSHOPM>) use an uppercase schema
+// unrelated to the <h-kap>/<handlung> one rendered above.
+const legacyHeaderTags = new Set([
+  'marke', 'lg', 'cartyp', 'ag', 'booktit', 'rg', 'chapter', 'section', 'enginid', 'gearid', 'gearno',
+]);
+
+function legacyFigure(name, images) {
+  const figure = document.createElement('figure');
+  figure.className = 'manual-figure legacy-figure';
+  const image = images?.[name.toLowerCase()];
+  if (image?.data && ['image/png', 'image/jpeg', 'image/gif', 'image/svg+xml'].includes(image.mimeType)) {
+    const element = document.createElement('img');
+    element.src = `data:${image.mimeType};base64,${image.data}`;
+    setUiAttribute(element, 'alt', 'Workshop illustration {name}', { name });
+    element.loading = 'lazy';
+    element.tabIndex = 0;
+    element.setAttribute('role', 'button');
+    setUiAttribute(element, 'aria-label', 'Open {alt} in the image viewer', { alt: element.alt });
+    figure.append(element);
+  } else {
+    const missing = document.createElement('span');
+    missing.className = 'missing-illustration';
+    setUiText(missing, 'Illustration unavailable: {name}', { name: name || 'unnamed' });
+    figure.append(missing);
+  }
+  return figure;
+}
+
+function applyLegacyStyle(element, node) {
+  const [slant, weight] = String(node.getAttribute('STYLE') || '').toUpperCase().split(/\s+/);
+  if (slant === 'ITAL') element.classList.add('legacy-italic');
+  if (weight === 'BOLD') element.classList.add('legacy-bold');
+  if (weight === 'INV') element.classList.add('legacy-crossref');
+}
+
+function appendLegacyChildren(target, parent, images) {
+  for (const child of parent.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE || child.nodeType === Node.CDATA_SECTION_NODE) {
+      if (child.nodeValue) target.append(document.createTextNode(child.nodeValue));
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      const rendered = renderLegacyElement(child, images);
+      if (rendered) target.append(rendered);
+    }
+  }
+}
+
+function renderLegacyList(node, images) {
+  const symbol = String(node.getAttribute('SYMBOL') || 'L').toUpperCase();
+  const list = document.createElement('ul');
+  list.className = `legacy-list legacy-list-${symbol.toLowerCase()}`;
+  let lastItem = null;
+  for (const child of node.childNodes) {
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    const tag = xmlName(child);
+    if (tag === 'it') {
+      lastItem = document.createElement('li');
+      applyLegacyStyle(lastItem, child);
+      const number = child.getAttribute('NR');
+      if (number) {
+        const position = document.createElement('span');
+        position.className = 'legacy-position';
+        position.textContent = `${number} -`;
+        lastItem.append(position);
+      }
+      appendLegacyChildren(lastItem, child, images);
+      list.append(lastItem);
+    } else if (tag === 'li') {
+      const nested = renderLegacyList(child, images);
+      if (lastItem) lastItem.append(nested);
+      else {
+        const item = document.createElement('li');
+        item.className = 'legacy-list-container';
+        item.append(nested);
+        list.append(item);
+      }
+    } else if (tag !== 'id') {
+      const rendered = renderLegacyElement(child, images);
+      if (rendered) list.append(rendered);
+    }
+  }
+  return list;
+}
+
+function renderLegacyTable(node, images) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'manual-table-scroll';
+  const table = document.createElement('table');
+  table.className = 'manual-table legacy-table';
+  const widths = String(node.getAttribute('COLW') || '').trim().split(/\s+/).map(Number).filter((value) => value > 0);
+  if (widths.length) {
+    const total = widths.reduce((sum, value) => sum + value, 0);
+    const colgroup = document.createElement('colgroup');
+    for (const width of widths) {
+      const col = document.createElement('col');
+      col.style.width = `${((width / total) * 100).toFixed(2)}%`;
+      colgroup.append(col);
+    }
+    table.append(colgroup);
+  }
+  for (const section of node.children) {
+    const sectionTag = xmlName(section);
+    if (!['th', 'tb'].includes(sectionTag)) continue;
+    const group = document.createElement(sectionTag === 'th' ? 'thead' : 'tbody');
+    for (const rowNode of section.children) {
+      if (xmlName(rowNode) !== 'tr') continue;
+      const row = document.createElement('tr');
+      for (const cellNode of rowNode.children) {
+        if (xmlName(cellNode) !== 'td') continue;
+        const cell = document.createElement(sectionTag === 'th' ? 'th' : 'td');
+        const span = Number(cellNode.getAttribute('COLSPAN'));
+        if (span > 1) cell.colSpan = span;
+        const align = String(cellNode.getAttribute('JUST') || '').toLowerCase();
+        if (['left', 'center', 'right'].includes(align)) cell.style.textAlign = align;
+        appendLegacyChildren(cell, cellNode, images);
+        row.append(cell);
+      }
+      group.append(row);
+    }
+    table.append(group);
+  }
+  wrapper.append(table);
+  return wrapper;
+}
+
+function renderLegacyElement(node, images) {
+  const tag = xmlName(node);
+  let element;
+  switch (tag) {
+    case 'li':
+      return renderLegacyList(node, images);
+    case 'table':
+      return renderLegacyTable(node, images);
+    case 'image':
+      return legacyFigure(node.getAttribute('NAME') || '', images);
+    case 'para':
+      if (!node.textContent.trim() && !node.children.length) return null;
+      element = document.createElement('p');
+      element.className = 'manual-paragraph legacy-paragraph';
+      applyLegacyStyle(element, node);
+      break;
+    case 'it':
+      element = document.createElement('span');
+      applyLegacyStyle(element, node);
+      break;
+    case 'pfeil': {
+      element = document.createElement('span');
+      element.className = 'legacy-arrow';
+      element.textContent = '→';
+      setUiAttribute(element, 'title', 'See illustration');
+      return element;
+    }
+    case 'tab':
+      element = document.createElement('span');
+      element.className = 'legacy-tab';
+      return element;
+    case 'line':
+      return document.createElement('br');
+    case 'frame': {
+      const level = node.getAttribute('TYPE');
+      element = document.createElement('aside');
+      element.className = `manual-callout ${level === '2' ? 'manual-warning' : level === '3' ? 'manual-caution' : 'manual-note'}`;
+      // The first line of a frame is its heading ("Warning", "Caution", ...).
+      const firstBreak = [...node.childNodes].findIndex((child) => xmlName(child) === 'line');
+      const heading = firstBreak > 0 ? [...node.childNodes].slice(0, firstBreak) : [];
+      if (heading.length && heading.every((child) => child.nodeType === Node.TEXT_NODE)) {
+        const strong = document.createElement('strong');
+        strong.className = 'manual-emphasis';
+        strong.textContent = heading.map((child) => child.nodeValue).join('').trim();
+        element.append(strong);
+        const rest = document.createElement('div');
+        for (const child of [...node.childNodes].slice(firstBreak + 1)) {
+          if (child.nodeType === Node.TEXT_NODE) rest.append(document.createTextNode(child.nodeValue || ''));
+          else if (child.nodeType === Node.ELEMENT_NODE) {
+            const rendered = renderLegacyElement(child, images);
+            if (rendered) rest.append(rendered);
+          }
+        }
+        element.append(rest);
+        return element;
+      }
+      break;
+    }
+    case 'displ':
+      element = document.createElement('div');
+      element.className = 'legacy-display';
+      break;
+    case 'idref': {
+      const target = node.getAttribute('DOKUMENT') || '';
+      const label = node.textContent.replace(/\s+/g, ' ').trim();
+      if (!/^[a-z0-9_-]+$/i.test(target)) {
+        element = document.createElement('span');
+        element.textContent = label;
+        return element;
+      }
+      element = document.createElement('a');
+      element.href = `#${target}`;
+      element.className = 'manual-reference';
+      element.dataset.referenceTarget = target;
+      element.dataset.referenceKind = 'idref';
+      element.dataset.referenceId = target;
+      setUiAttribute(element, 'title', 'Open referenced chapter and move to it in the manual tree');
+      element.textContent = label || target;
+      return element;
+    }
+    case 'xref': {
+      // Cross-manual reference; its visible text already precedes it in the paragraph.
+      const group = node.getElementsByTagName('RG')[0]?.getAttribute('RG') || '';
+      const chapter = node.getElementsByTagName('CHAPTER')[0]?.textContent.trim() || '';
+      const book = node.getElementsByTagName('BOOKTIT')[0]?.textContent.trim() || '';
+      if (!/^\d{1,3}$/.test(group)) return null;
+      const link = repairGroupReference(node, group, '↗', chapter || book);
+      link.classList.add('legacy-xref');
+      return link;
+    }
+    case 'id':
+    case 'forward':
+      return null;
+    default:
+      if (legacyHeaderTags.has(tag)) return null;
+      element = document.createElement('div');
+      element.className = `manual-xml-${tag.replace(/[^a-z0-9_-]/g, '')}`;
+  }
+  appendLegacyChildren(element, node, images);
+  return element;
+}
+
+function renderLegacyDocument(root, images, title) {
+  const content = document.createElement('div');
+  content.className = 'manual-document-content legacy-document';
+  const childText = (name) => [...root.children].find((child) => xmlName(child) === name)?.textContent.trim() || '';
+
+  const applicability = [
+    childText('cartyp'),
+    childText('enginid') && `Engine codes: ${childText('enginid')}`,
+    childText('gearno') && `Gearbox: ${childText('gearno')}${childText('gearid') ? ` (${childText('gearid')})` : ''}`,
+    !childText('gearno') && childText('gearid') && `Gearbox codes: ${childText('gearid')}`,
+  ].filter(Boolean);
+  if (applicability.length) {
+    const header = document.createElement('header');
+    header.className = 'manual-document-frontmatter legacy-applicability';
+    header.textContent = applicability.join(' · ');
+    content.append(header);
+  }
+  const section = childText('section');
+  if (section && section.replace(/\s+/g, ' ').toLowerCase() !== String(title || '').replace(/\s+/g, ' ').trim().toLowerCase()) {
+    const heading = document.createElement('h2');
+    heading.className = 'manual-section-title';
+    heading.textContent = section;
+    content.append(heading);
+  }
+
+  // A step illustration (TYPE="L") sits beside the content that follows it,
+  // up to the next illustration. Exploded views (TYPE="E") are full width and
+  // repeated on page breaks in the source, so later copies are dropped.
+  const shownExploded = new Set();
+  let flow = content;
+  for (const child of root.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      if (child.nodeValue.trim()) flow.append(document.createTextNode(child.nodeValue));
+      continue;
+    }
+    if (child.nodeType !== Node.ELEMENT_NODE) continue;
+    if (xmlName(child) === 'image') {
+      const name = child.getAttribute('NAME') || '';
+      if (String(child.getAttribute('TYPE')).toUpperCase() === 'E') {
+        flow = content;
+        if (shownExploded.has(name.toLowerCase())) continue;
+        shownExploded.add(name.toLowerCase());
+        const figure = legacyFigure(name, images);
+        figure.classList.add('legacy-figure-full');
+        content.append(figure);
+        continue;
+      }
+      const block = document.createElement('section');
+      block.className = 'legacy-step-block';
+      block.append(legacyFigure(name, images));
+      flow = document.createElement('div');
+      flow.className = 'legacy-step-text';
+      block.prepend(flow);
+      content.append(block);
+      continue;
+    }
+    const rendered = renderLegacyElement(child, images);
+    if (rendered) flow.append(rendered);
+  }
+  return content;
+}
+
 function renderDocumentXml(xml, images, title) {
   const parsed = new DOMParser().parseFromString(xml, 'application/xml');
   if (parsed.querySelector('parsererror')) {
@@ -3511,6 +3945,7 @@ function renderDocumentXml(xml, images, title) {
     fallback.textContent = xml;
     return fallback;
   }
+  if (xmlName(parsed.documentElement) === 'wrkshopm') return renderLegacyDocument(parsed.documentElement, images, title);
   const content = document.createElement('div');
   content.className = 'manual-document-content';
   assignXmlId(content, parsed.documentElement);
@@ -3586,7 +4021,7 @@ function renderActiveStream(targetId = '') {
   replaceElementContents(elements.text, content);
   if (targetId) {
     requestAnimationFrame(() => {
-      elements.text.querySelector(`#${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      elements.text.querySelector(`#${CSS.escape(targetId)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 }
@@ -3611,7 +4046,7 @@ async function openDocumentReference(targetId) {
   if (!activeDocument) return;
   const source = activeDocument.current;
   const targetStream = source.referenceTargets?.[targetId];
-  const localTarget = elements.text.querySelector(`#${targetId}`);
+  const localTarget = elements.text.querySelector(`#${CSS.escape(targetId)}`);
   if (targetStream === source.streamName || localTarget) {
     localTarget?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
@@ -4164,6 +4599,20 @@ elements.find.addEventListener('click', () => {
   if (elements.vehicleDialog.open) elements.vehicleDialog.close();
   findActiveDataGroup();
 });
+for (const select of [elements.make, elements.model, elements.year, elements.engine, elements.gearbox, elements.gearboxType, elements.drive]) {
+  addSelectFilter(select);
+}
+elements.recentVehicles.addEventListener('change', () => {
+  const value = elements.recentVehicles.value;
+  elements.recentVehicles.value = '';
+  if (/^\d+$/.test(value)) openRecentVehicle(Number(value));
+});
+elements.forgetRecentVehicles.addEventListener('click', () => {
+  saveRecentVehicles([]);
+  renderRecentVehicles();
+  setStatus('Recent vehicles cleared');
+});
+renderRecentVehicles();
 
 window.elsiviewer.getAppVersion().then((version) => {
   const normalizedVersion = String(version || '').trim();

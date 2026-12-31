@@ -275,6 +275,14 @@
 
         <section class="form-section vehicle-section">
           <h2 data-i18n="Vehicle">Vehicle</h2>
+          <div class="recent-vehicle-row">
+            <label for="recent-vehicle-select" data-i18n="Recent vehicles">Recent vehicles</label>
+            <div class="recent-vehicle-controls">
+              <select id="recent-vehicle-select" disabled><option value="" data-i18n="Choose a recent vehicle">Choose a recent vehicle</option></select>
+              <button id="forget-recent-vehicles" class="settings-remove-button" type="button" disabled
+                data-i18n="Clear" title="Forget recent vehicles" data-i18n-title="Forget recent vehicles">Clear</button>
+            </div>
+          </div>
           <div class="selection-grid">
             <div>
               <label for="make-select" data-i18n="Make">Make</label>

@@ -2106,7 +2106,8 @@ function applicableCurrentFlowDiagrams(database, selection, archive) {
   const seen = new Set();
   for (const plan of planRows) {
     const vehicleType = code(field(plan, 'Typschluessel'));
-    if (vehicleTypes.length && !vehicleTypes.includes((vehicleType || '').toLowerCase())) continue;
+    // Older indexes store type keys as SQL LIKE patterns, e.g. "8D%".
+    if (vehicleTypes.length && !vehicleTypes.some((type) => matchesCode(vehicleType, type))) continue;
     if (hasField(plan, 'Sprachkennzeichen') &&
         (code(field(plan, 'Sprachkennzeichen')) || '').toLowerCase() !== archive.locale.toLowerCase()) continue;
     if (Number.isFinite(selectedYear)) {
@@ -2595,8 +2596,11 @@ class ElsaDataService {
 
   referenceTargets(compound, xml) {
     const index = this.compoundReferenceIndex(compound);
-    const targets = new Set([...xml.matchAll(/<qv-[a-z-]+\b[^>]*\sziel\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)]
-      .map((match) => match[1] || match[2]));
+    const targets = new Set([
+      ...xml.matchAll(/<qv-[a-z-]+\b[^>]*\sziel\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi),
+      // Legacy WRKSHOPM documents link to another document's root ID.
+      ...xml.matchAll(/<idref\b[^>]*\sdokument\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi),
+    ].map((match) => match[1] || match[2]));
     return Object.fromEntries([...targets].map((id) => [id, index.get(id.toLowerCase()) || null]));
   }
 
@@ -2664,7 +2668,7 @@ class ElsaDataService {
     const entry = CFB.find(compound, streamName);
     if (!entry?.content) throw new Error(`Could not find ${streamName} in the selected manual document.`);
     const xml = decodeXml(Buffer.from(entry.content));
-    const imageNamesByKey = new Map([...xml.matchAll(/<bild\b[^>]*\bname=(?:"([^"]+)"|'([^']+)')/gi)]
+    const imageNamesByKey = new Map([...xml.matchAll(/<(?:bild|image)\b[^>]*\bname=(?:"([^"]+)"|'([^']+)')/gi)]
       .map((match) => match[1] || match[2])
       .map((name) => [name.toLowerCase(), name]));
     const images = {};

@@ -184,14 +184,48 @@ html { background:#fff; color:#202a33; }
 body { margin:12px; padding:0; font:13px/1.4 Arial,sans-serif; background:#fff; }
 table { border-collapse:collapse; max-width:100%; }
 td, th { vertical-align:top; }
-table.A4_WIDTH { width:100%; }
+table.A4_WIDTH, table:has(> tbody > tr > td.A4_WIDTH) { width:100%; }
 img.slp-diagram-image { display:block; width:100%; max-width:100%; height:auto; border:0; background:#fff; cursor:zoom-in; }
+img.slp-diagram-image.slp-location-drawing { margin:4px 0 8px 1.5em; }
+.head-left { font-size:22px; }
+.head-center { font-size:16px; text-align:center; }
+.head-right { font-size:22px; text-align:right; white-space:nowrap; }
+.foot-right { font-size:14px; text-align:right; }
+table.cc { margin:0; }
+table.cc td { padding:0; }
+.einzug-standard { margin-left:1.5em!important; }
+.abstand-standard { margin-top:10px!important; }
+.absatz-hervor td { padding-top:6px; font-weight:bold; }
+.abstand-leg-block { margin-top:8px!important; }
+.titel-leg-block { font-weight:normal; }
+table.erlaeutrg-leg { margin-left:3em; }
+.einzug-nummer { min-width:3.5em; padding-right:6px!important; white-space:nowrap; }
+.bild-titel { margin:4px 0; font-weight:bold; }
+.color-leg { padding:0 3px; }
+.hinweis-kopf { font-weight:bold; }
+.hinweis-icon { width:16px; height:16px; vertical-align:-3px; }
+.einzug-liste { width:1.2em; }
+.bullet-wingdings { font-size:0; }
+.bullet-wingdings::before { content:"\\25C6"; font-size:9px; }
 .slp-diagram-unavailable { display:block; min-height:60px; padding:16px; border:1px solid #d7dce2; color:#8a4545; }
 .slp-bez { padding:2px 7px; }
 .slp-bt-einzug-nummer,.slp-vp-einzug-nummer { min-width:34px; padding:2px 5px; color:#1769aa; cursor:pointer; font-weight:600; }
 .slp-hover-label,.slp-active-label { background:#fff1b8!important; outline:1px solid #e0b94c; }
 input[type="image"] { width:22px; height:22px; object-fit:contain; cursor:pointer; }
 @media print { body { margin:0; } input[type="image"] { display:none; } }
+@page { size:A4; margin:12mm 10mm; }
+@media print {
+  body { font-size:10.5px; line-height:1.25; }
+  .head-left, .head-right { font-size:16px; }
+  .head-center { font-size:12px; }
+  .foot-right { font-size:10.5px; }
+  font[size="+1"] { font-size:14px; }
+  .abstand-standard { margin-top:6px!important; }
+  img.slp-diagram-image.slp-location-drawing { max-width:42%; margin:2px 0 4px 1.5em; }
+  img.slp-diagram-image.slp-sheet-image { width:100%!important; }
+  table.erlaeutrg-leg, table.erlaeutrg-explo, .bild-titel { break-inside:avoid; page-break-inside:avoid; }
+  .slp-hover-label, .slp-active-label { background:none!important; outline:none; }
+}
 `;
 
 const embeddedPrintSupport = `
@@ -324,9 +358,39 @@ function normalizeSvgTextSizes(bytes) {
   return Buffer.from(normalized, 'utf8');
 }
 
+// SVGs authored for the Adobe SVG Viewer plug-in often omit the SVG and XLink
+// namespaces, which Chromium requires to render them at all.
+function addSvgNamespaces(bytes) {
+  const svg = bytes.toString('utf8');
+  const root = svg.match(/<svg\b[^>]*>/i);
+  if (!root) return bytes;
+  let tag = root[0];
+  if (!/\sxmlns\s*=/.test(tag)) tag = tag.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  if (!/\sxmlns:xlink\s*=/.test(tag) && /\bxlink:/.test(svg)) {
+    tag = tag.replace(/^<svg\b/i, '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+  }
+  if (tag === root[0]) return bytes;
+  return Buffer.from(svg.slice(0, root.index) + tag + svg.slice(root.index + root[0].length), 'utf8');
+}
+
+// The same plug-in accepted unitless CSS lengths ("font-size:6") that browsers
+// drop, and the fonts it names are often not installed.
+function fixLegacySvgStyles(bytes) {
+  const svg = bytes.toString('utf8');
+  const fixed = svg.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (block, open, css, close) => open + css
+    .replace(/(font-size|stroke-width)\s*:\s*(\d*\.?\d+)(?=\s*[;}])/gi, '$1:$2px')
+    .replace(/(font-family\s*:\s*)([^;}]+)/gi, (declaration, prefix, families) =>
+      /sans-serif/i.test(families) ? declaration : `${prefix}${families.trim()}, Arial, Helvetica, sans-serif`) + close);
+  return fixed === svg ? bytes : Buffer.from(fixed, 'utf8');
+}
+
+function normalizeSvg(bytes) {
+  return addSvgNamespaces(fixLegacySvgStyles(normalizeSvgTextSizes(bytes)));
+}
+
 async function decodeSvgz(bytes, memberPath) {
   try {
-    return normalizeSvgTextSizes(await gunzipAsync(bytes));
+    return normalizeSvg(await gunzipAsync(bytes));
   } catch (gzipError) {
     try {
       if (bytes.length < 18 || bytes[0] !== 0x1f || bytes[1] !== 0x8b || bytes[2] !== 8) throw gzipError;
@@ -349,7 +413,7 @@ async function decodeSvgz(bytes, memberPath) {
       const svgText = decoded.toString('utf8');
       if (!/<svg(?:\s|>)/i.test(svgText) || !/<\/svg\s*>/i.test(svgText)) throw gzipError;
       console.warn(`SVGZ trailer is invalid in ${memberPath}; using its complete SVG deflate stream.`);
-      return normalizeSvgTextSizes(decoded);
+      return normalizeSvg(decoded);
     } catch (fallbackError) {
       if (fallbackError !== gzipError) {
         console.warn(`Could not recover the SVG deflate stream in ${memberPath}:`, fallbackError.message);
@@ -385,6 +449,8 @@ async function inlineSlpDiagrams(html, pageUrl, packageId) {
         let bytes = await fs.readFile(located.path);
         if (/\.svgz$/i.test(memberPath) && bytes[0] === 0x1f && bytes[1] === 0x8b) {
           bytes = await decodeSvgz(bytes, memberPath);
+        } else {
+          bytes = normalizeSvg(bytes);
         }
         imageUrl = `data:image/svg+xml;base64,${bytes.toString('base64')}`;
         dataUris.set(key, imageUrl);
@@ -393,9 +459,16 @@ async function inlineSlpDiagrams(html, pageUrl, packageId) {
       console.error(`Could not inline SLP diagram image ${sourceValue}:`, error);
     }
     const safeAttributes = attributes
-      .replace(/\s+(?:src|href|type|class|alt|width|height)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+      .replace(/\s+(?:src|href|type|class|alt|width|height|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    // Location drawings (fuse box, relay carrier, ~250px) carry a pixel size, as do
+    // whole sheets drawn as one landscape page (842px); diagrams use width="100%".
+    const widthMatch = attributes.match(/\bwidth\s*=\s*(?:"(\d+)"|'(\d+)'|(\d+)(?=[\s>]|$))/i);
+    const fixedWidth = Number(widthMatch?.[1] || widthMatch?.[2] || widthMatch?.[3]) || 0;
+    const sizing = fixedWidth ? ` style="width:${fixedWidth}px"` : '';
+    const className = !fixedWidth ? 'slp-diagram-image'
+      : fixedWidth <= 400 ? 'slp-diagram-image slp-location-drawing' : 'slp-diagram-image slp-sheet-image';
     output.push(imageUrl
-      ? `<img${safeAttributes} src="${imageUrl}" class="slp-diagram-image" alt="Current-flow diagram">`
+      ? `<img${safeAttributes}${sizing} src="${imageUrl}" class="${className}" alt="Current-flow diagram">`
       : '<span class="slp-diagram-unavailable">Diagram image unavailable</span>');
   }
   output.push(html.slice(offset));
@@ -893,6 +966,35 @@ ipcMain.handle('data:print-pdf', async (event, packageId, memberPath) => {
     }
   });
   if (!frame) throw new Error('The embedded PDF viewer is no longer available.');
+  await frame.executeJavaScript('window.print()', true);
+  return { printed: true };
+});
+
+// Current-flow diagram pages mark each sheet with page-break-before; those are
+// only honoured when the frame prints its own document, not as part of the
+// main window.
+ipcMain.handle('data:print-slp-document', async (event, packageId, memberPath) => {
+  const normalizedPath = String(memberPath || '').replaceAll('\\', '/');
+  if (!mainWindow || event.sender !== mainWindow.webContents ||
+      event.senderFrame !== event.sender.mainFrame ||
+      !/^[a-f0-9]{64}$/i.test(String(packageId || '')) ||
+      normalizedPath.split('/').some((segment) => segment === '..') || normalizedPath.startsWith('/') ||
+      !/^docs\/slp\/[a-z0-9_-]+\/[a-z]{2}-[a-z]{2}\/[^/]+\.html?$/i.test(normalizedPath)) {
+    throw new Error('The selected diagram cannot be printed from this window.');
+  }
+
+  const frame = mainWindow.webContents.mainFrame.framesInSubtree.find((candidate) => {
+    if (candidate.isDestroyed() || candidate.detached) return false;
+    try {
+      const actual = new URL(candidate.url);
+      return actual.protocol === 'elsiviewer-data:' &&
+        actual.hostname.toLowerCase() === String(packageId).toLowerCase() &&
+        decodeURIComponent(actual.pathname).replace(/^\/+/, '').toLowerCase() === normalizedPath.toLowerCase();
+    } catch {
+      return false;
+    }
+  });
+  if (!frame) throw new Error('The current-flow diagram is no longer available.');
   await frame.executeJavaScript('window.print()', true);
   return { printed: true };
 });

@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('elsiviewer', Object.freeze({
     ipcRenderer.invoke('data:save-open-technical-attachment', packageId, memberPath),
   printPdf: (packageId, memberPath) =>
     ipcRenderer.invoke('data:print-pdf', packageId, memberPath),
+  printSlpDocument: (packageId, memberPath) =>
+    ipcRenderer.invoke('data:print-slp-document', packageId, memberPath),
   changeZoom: (direction) =>
     ipcRenderer.invoke('window:change-zoom', direction),
   getAppVersion: () => ipcRenderer.invoke('app:get-version'),

@@ -375,6 +375,67 @@ select {
   text-transform: none;
 }
 
+.recent-vehicle-row {
+  margin-bottom: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e6ebef;
+}
+
+.recent-vehicle-row label {
+  margin-top: 0;
+}
+
+.recent-vehicle-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.recent-vehicle-controls select {
+  min-width: 0;
+  flex: 1;
+}
+
+.recent-vehicle-controls .settings-remove-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.select-label-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.select-label-row label {
+  flex: none;
+}
+
+.form-section input.select-filter {
+  width: 9em;
+  min-width: 0;
+  height: 24px;
+  margin: 0 0 4px;
+  padding: 0 7px;
+  border: 1px solid #d8dee4;
+  border-radius: 4px;
+  background: #fff;
+  color: #263442;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.form-section input.select-filter:focus {
+  border-color: #4284aa;
+  outline: none;
+}
+
+.form-section input.select-filter.no-matches {
+  border-color: #cc6b62;
+  background: #fff7f6;
+}
+
 .form-section select:disabled,
 .form-section input[type="text"]:disabled {
   background: #f0f2f4;
@@ -2249,4 +2310,141 @@ body.preparing-embedded-document-print .slp-document-frame {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+}
+
+/* Legacy ElsaWin 3.x (WRKSHOPM) repair documents */
+.legacy-applicability {
+  margin: 0 0 14px;
+  color: #536879;
+  font-size: 13px;
+}
+
+.legacy-step-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 38%);
+  gap: 20px;
+  align-items: start;
+  margin: 14px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef1f4;
+}
+
+.legacy-step-block > .legacy-figure {
+  margin: 0;
+}
+
+.legacy-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.legacy-figure-full {
+  max-width: 640px;
+  margin: 14px 0;
+}
+
+@media (max-width: 760px) {
+  .legacy-step-block {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .legacy-step-block > .legacy-figure {
+    order: -1;
+  }
+}
+
+.legacy-list {
+  margin: 6px 0 10px;
+  padding-left: 22px;
+  list-style: none;
+}
+
+.legacy-list > li {
+  position: relative;
+  margin: 4px 0;
+}
+
+.legacy-list-l > li::before {
+  position: absolute;
+  left: -16px;
+  color: #536879;
+  content: "–";
+}
+
+.legacy-list-d > li::before,
+.legacy-list-p > li::before {
+  position: absolute;
+  left: -14px;
+  color: #536879;
+  content: "•";
+}
+
+.legacy-list-n,
+.legacy-list-t {
+  padding-left: 0;
+}
+
+.legacy-list > li.legacy-list-container::before {
+  content: none;
+}
+
+.legacy-position {
+  display: inline-block;
+  min-width: 2.6em;
+  font-weight: 600;
+}
+
+.legacy-tab {
+  display: inline-block;
+  width: 1.5em;
+}
+
+.legacy-arrow {
+  margin-right: 4px;
+  color: #4284aa;
+  font-weight: 600;
+}
+
+.legacy-italic {
+  font-style: italic;
+}
+
+.legacy-bold {
+  font-weight: 600;
+}
+
+.legacy-crossref {
+  color: #2f5f7f;
+}
+
+.legacy-xref {
+  margin-left: 4px;
+  text-decoration: none;
+}
+
+.legacy-display {
+  display: inline-block;
+  margin: 4px 12px 4px 0;
+  padding: 6px 10px;
+  border: 1px solid #9aa9b5;
+  border-radius: 3px;
+  background: #f4f7f9;
+  font-family: ui-monospace, "DejaVu Sans Mono", monospace;
+  font-size: 13px;
+  vertical-align: middle;
+  white-space: pre-wrap;
+}
+
+.legacy-display .legacy-tab {
+  width: 2em;
+}
+
+.legacy-table th,
+.legacy-table td {
+  padding: 4px 8px;
+  border: 1px solid #cfd8df;
+}
+
+.legacy-table .legacy-paragraph {
+  margin: 0;
 }
